@@ -4,7 +4,7 @@ import { Loader2, Calendar, Download, FileText, FileSpreadsheet } from 'lucide-r
 import { reports, exportApi } from '../api/endpoints';
 import { apiErrorMessage, downloadFile } from '../api/client';
 import { useToast } from '../context/ToastContext';
-import { TableSkeleton } from '../components/Skeleton';
+import { TableSkeleton, ChartSkeleton } from '../components/Skeleton';
 import Modal from '../components/Modal';
 import MonthPicker from '../components/MonthPicker';
 import { monthLabel } from '../utils/months';
@@ -125,7 +125,7 @@ export default function ReportsPage() {
 
       <div className="card">
         <h2 style={{ marginBottom: 16 }}>Monthly sales, last 12 months</h2>
-        {loading ? <TableSkeleton columns={1} rows={6} /> : (
+        {loading ? <ChartSkeleton height={280} /> : (
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={monthly} margin={{ left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--rule)" vertical={false} />
@@ -140,7 +140,7 @@ export default function ReportsPage() {
 
       <div className="card">
         <h2 style={{ marginBottom: 16 }}>Top Distributors by Sales{periodSuffix}</h2>
-        {loading ? <TableSkeleton columns={1} rows={5} /> : byDistributor.length === 0 ? <div className="empty-state">No sales data yet.</div> : (
+        {loading ? <ChartSkeleton height={260} /> : byDistributor.length === 0 ? <div className="empty-state">No sales data yet.</div> : (
           <ResponsiveContainer width="100%" height={Math.max(220, byDistributor.length * 34)}>
             <BarChart data={byDistributor} layout="vertical" margin={{ left: 40 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--rule)" horizontal={false} />

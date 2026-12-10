@@ -199,8 +199,15 @@ export default function DashboardPage() {
       {loading ? (
 
         <>
-          <div className="dashboard-hero-skeleton skeleton" />
-          <StatSkeleton count={3} />
+          {/* Same structure as the real hero, so it wraps and resizes identically */}
+          <div className="dashboard-hero dashboard-hero-loading" aria-busy="true">
+            <div className="dashboard-hero-main">
+              <div className="skeleton skeleton-text" style={{ width: 170, height: 14, flex: 'none' }} />
+              <div className="skeleton" style={{ width: 'min(320px, 60vw)', height: 48, marginTop: 14 }} />
+            </div>
+            <div className="skeleton" style={{ width: 250, maxWidth: '100%', height: 42, borderRadius: 12 }} />
+          </div>
+          <StatSkeleton count={3} className="dashboard-stat-grid" note />
         </>
 
       ) : (

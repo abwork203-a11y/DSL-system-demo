@@ -182,12 +182,6 @@
 .dashboard-hero-glass a:hover { text-decoration: underline; }
 .dashboard-hero-glass a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
 
-.dashboard-hero-skeleton {
-  height: 132px;
-  margin-bottom: 14px;
-  border-radius: var(--radius);
-}
-
 
 /* ── Dashboard: supporting stat cards ──────────────────────── */
 
@@ -246,34 +240,61 @@ td[data-label="Order #"],
 td[data-label="Order"] { white-space: nowrap; }
 
 
-/* ── Login: frosted card over the oversized logo mark ──────── */
-
-.auth-center { position: relative; overflow: hidden; }
-
-.auth-watermark {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 440px;
-  height: 440px;
-  /* peeks out from behind the card's top-left */
-  transform: translate(-95%, -78%);
-  pointer-events: none;
-  --mark-bg: var(--blue);
-  --mark-fg: rgba(255, 255, 255, 0.85);
-}
-
-.auth-card {
-  position: relative;
-  background: color-mix(in srgb, var(--surface) 80%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-top-color: var(--blue);
-}
+/* ── Login: small logo above the name ─────────────────────── */
 
 .auth-logo { margin-bottom: 14px; }
 
-@media (max-width: 560px) {
-  .auth-watermark { width: 300px; height: 300px; transform: translate(-70%, -85%); }
+
+/* ── Sidebar: no scrollbar; the account/log-out footer stays pinned
+      and only the nav scrolls (by wheel or touch) on short screens ── */
+
+.sidebar { overflow: hidden; }
+
+.sidebar-nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+
+.sidebar-nav::-webkit-scrollbar { display: none; }
+
+.sidebar-footer { flex-shrink: 0; }
+
+
+/* ── Skeletons: match the real layouts at each screen size ──── */
+
+.skeleton-cards { display: none; }
+
+@media (max-width: 640px) {
+  .skeleton-table { display: none; }
+  .skeleton-cards { display: block; }
+}
+
+.skeleton-pill {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule-strong);
+  border-radius: 10px;
+}
+
+.skeleton-pill-left,
+.skeleton-pill-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: center;
+}
+
+.skeleton-pill-divider { width: 1px; background: var(--rule); }
+
+.skeleton-chart { width: 100%; }
+
+/* hero placeholder: same box as the real hero, neutral fill, no mark */
+.dashboard-hero-loading { background: var(--rule); }

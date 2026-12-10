@@ -55,8 +55,6 @@ export default function LoginPage() {
   return (
     <div className="auth-shell">
       <div className="auth-center">
-        {/* Oversized logo mark behind the frosted card */}
-        <LogoMark size={440} className="auth-watermark" />
         <div className="auth-card">
           <div style={{ marginBottom: 22 }}>
             <LogoMark size={40} className="auth-logo" />
