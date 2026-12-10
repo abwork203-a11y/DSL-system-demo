@@ -27,7 +27,7 @@ export default function CreateOrderPage() {
   // top of the product picker and mark them with a star.
   const [topSellerIds, setTopSellerIds] = useState([]);
   const [submitting, setSubmitting] = useState(false);
-  // Only meaningful on narrow screens, where the "Added to Order" panel
+  // Only meaningful on narrow screens, where the "Added to order" panel
   // becomes a slide-in drawer instead of a fixed side column — see the
   // order-builder-cart / order-cart-toggle CSS.
   const [cartOpen, setCartOpen] = useState(false);
@@ -230,7 +230,7 @@ export default function CreateOrderPage() {
 
   const addItem = (product) => {
     if (items.some((it) => it.product_id === product.id)) {
-      toast.error('That product is already on this order — adjust its quantity instead.');
+      toast.error('That product is already on this order. Adjust its quantity instead.');
       return;
     }
     setItems([...items, {
@@ -310,10 +310,9 @@ export default function CreateOrderPage() {
       <div className="page-header">
         <div>
           <Link to="/orders" className="link-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginBottom: 10, fontSize: 13 }}>
-            <ArrowLeft size={14} /> Leave Order Page
+            <ArrowLeft size={14} /> Back to orders
           </Link>
-          <h1>New Order</h1>
-          <p>Create an order, apply discount/freight, and generate the invoice.</p>
+          <h1>New order</h1>
         </div>
       </div>
 
@@ -329,7 +328,7 @@ export default function CreateOrderPage() {
       <div className="card">
         {step === 0 && (
           <div>
-            <h2>Select Distributor</h2>
+            <h2>Select distributor</h2>
             <div className="field">
               <label>Distributor</label>
               <input
@@ -358,14 +357,14 @@ export default function CreateOrderPage() {
                       }}
                     >
                       <td><strong>{d.name}</strong></td>
-                      <td>{[zoneName(d), d.city].filter(Boolean).join(' · ') || '—'}</td>
+                      <td>{[zoneName(d), d.city].filter(Boolean).join(', ') || '—'}</td>
                       <td className="num">{money(d.balance)}</td>
                     </tr>
                   ))}
                   {filteredDistributors.length === 0 && (
                     <tr><td colSpan={3}><div className="empty-state">
                       {distributorsList.length === 0 && !distributorSearch
-                        ? 'No distributors available. Reps only see distributors in their assigned zones — ask an admin to assign you a zone.'
+                        ? 'No distributors available. Reps only see distributors in their assigned zones. Ask an admin to assign you a zone.'
                         : `No distributors match "${distributorSearch}".`}
                     </div></td></tr>
                   )}
@@ -374,7 +373,7 @@ export default function CreateOrderPage() {
             </div>
             {selectedDistributor && (
               <p style={{ color: 'var(--ink-muted)', fontSize: 13, marginTop: 12 }}>
-                Selected: <strong>{selectedDistributor.name}</strong> — current balance: <span className="num">{money(selectedDistributor.balance)}</span>
+                Selected: <strong>{selectedDistributor.name}</strong>. Current balance: <span className="num">{money(selectedDistributor.balance)}</span>
               </p>
             )}
           </div>
@@ -383,9 +382,9 @@ export default function CreateOrderPage() {
         {step === 1 && (
           <div className="order-builder-layout">
             <div className="order-builder-main">
-              <h2>Add Products</h2>
+              <h2>Add products</h2>
               <p style={{ color: 'var(--ink-muted)', fontSize: 13, marginBottom: 12 }}>
-                Manufacturer is inherited per product — you can mix products from multiple manufacturers on one order.
+                You can mix products from different manufacturers on one order.
               </p>
 
               <div className="toolbar" style={{ marginBottom: 12 }}>
@@ -432,11 +431,11 @@ export default function CreateOrderPage() {
                       <div className="pill-card-divider" />
                       <div className="pill-card-rows">
                         <div className="pill-card-row">
-                          <span className="pill-card-row-label">Retail Price</span>
+                          <span className="pill-card-row-label">Retail price</span>
                           <span className="pill-card-row-value">{money(p.retail_price)}</span>
                         </div>
                         <div className="pill-card-row pill-card-row-muted">
-                          <span className="pill-card-row-label">Invoice Price</span>
+                          <span className="pill-card-row-label">Invoice price</span>
                           <span className="pill-card-row-value">{money(p.price)}</span>
                         </div>
                       </div>
@@ -455,8 +454,8 @@ export default function CreateOrderPage() {
                       <th>Product</th>
                       <th>Manufacturer</th>
                       <th>Size/Packaging</th>
-                      <th className="num">Retail Price</th>
-                      <th className="num">Invoice Price</th>
+                      <th className="num">Retail price</th>
+                      <th className="num">Invoice price</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -475,8 +474,8 @@ export default function CreateOrderPage() {
                           </td>
                           <td data-label="Manufacturer">{p.manufacturer_name}</td>
                           <td data-label="Size/Packaging">{p.size_packaging || '—'}</td>
-                          <td className="num" data-label="Retail Price">{money(p.retail_price)}</td>
-                          <td className="num" data-label="Invoice Price">{money(p.price)}</td>
+                          <td className="num" data-label="Retail price">{money(p.retail_price)}</td>
+                          <td className="num" data-label="Invoice price">{money(p.price)}</td>
                           <td>
                             <button
                               type="button"
@@ -543,7 +542,7 @@ export default function CreateOrderPage() {
                         <div className="pill-card-divider" />
                         <div className="pill-card-rows">
                           <div className="pill-card-row pill-card-row-muted">
-                            <span className="pill-card-row-label">Invoice Price</span>
+                            <span className="pill-card-row-label">Invoice price</span>
                             <span className="pill-card-row-value">{money(it.price)}</span>
                           </div>
                           <div className="pill-card-row">
@@ -581,7 +580,7 @@ export default function CreateOrderPage() {
                             </div>
                           </div>
                           <div className="pill-card-row">
-                            <span className="pill-card-row-label">Total Price</span>
+                            <span className="pill-card-row-label">Total price</span>
                             <span className="pill-card-row-value">{money(it.price * it.quantity)}</span>
                           </div>
                         </div>
@@ -595,9 +594,9 @@ export default function CreateOrderPage() {
                         <tr>
                           <th>Product</th>
                           <th>Manufacturer</th>
-                          <th className="num">Invoice Price</th>
+                          <th className="num">Invoice price</th>
                           <th className="num">Qty</th>
-                          <th className="num">Total Price</th>
+                          <th className="num">Total price</th>
                           <th></th>
                         </tr>
                       </thead>
@@ -606,7 +605,7 @@ export default function CreateOrderPage() {
                           <tr key={it.product_id} className="added-product-row">
                             <td data-label="Product">{it.name}{it.size_packaging ? <span style={{ color: 'var(--ink-muted)' }}> ({it.size_packaging})</span> : ''}</td>
                             <td data-label="Manufacturer">{it.manufacturer_name}</td>
-                            <td className="num" data-label="Invoice Price">{money(it.price)}</td>
+                            <td className="num" data-label="Invoice price">{money(it.price)}</td>
                             <td className="num" data-label="Qty">
                               <div className="order-qty-stepper" style={{ justifyContent: 'flex-start' }}>
                                 <button
@@ -640,7 +639,7 @@ export default function CreateOrderPage() {
                                 </button>
                               </div>
                             </td>
-                            <td className="num" data-label="Total Price">{money(it.price * it.quantity)}</td>
+                            <td className="num" data-label="Total price">{money(it.price * it.quantity)}</td>
                             <td>
                               <button
                                 type="button"
@@ -672,10 +671,10 @@ export default function CreateOrderPage() {
 
         {step === 2 && (
           <div>
-            <h2>Discount &amp; Freight</h2>
+            <h2>Discount and freight</h2>
 
             <div className="field">
-              <label>Discount Type</label>
+              <label>Discount type</label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
                   type="button"
@@ -741,7 +740,7 @@ export default function CreateOrderPage() {
           <div>
             <h2>Payment</h2>
             <div className="field">
-              <label>Payment Term</label>
+              <label>Payment term</label>
               <select value={paymentTerm} onChange={(e) => setPaymentTerm(e.target.value)}>
                 <option value="cash">Cash</option>
                 <option value="credit">Credit</option>
@@ -840,7 +839,7 @@ export default function CreateOrderPage() {
           ) : (
             <button className="btn" disabled={submitting} onClick={handleSubmit}>
               {submitting && <Loader2 size={16} className="spin" />}
-              {submitting ? 'Creating order…' : 'Create Order & Generate Invoice'}
+              {submitting ? 'Creating order…' : 'Create order and generate invoice'}
             </button>
           )}
         </div>
@@ -849,8 +848,7 @@ export default function CreateOrderPage() {
       {blocker.state === 'blocked' && !savingDraft && !discarding && (
         <Modal title="Save this order as a draft?" onClose={() => blocker.reset()} width={440}>
           <p style={{ color: 'var(--ink-muted)', marginBottom: 20 }}>
-            This order hasn't been created yet. We'll save your progress as a draft you can pick back
-            up anytime from the Drafts tab on the Orders page.
+            This order isn't created yet. Save it as a draft to finish later from the Drafts tab on the Orders page.
           </p>
           <div className="modal-actions">
             <button
@@ -885,7 +883,7 @@ export default function CreateOrderPage() {
               }}
             >
               {savingDraft && <Loader2 size={16} className="spin" />}
-              {savingDraft ? 'Saving…' : 'Save & Leave'}
+              {savingDraft ? 'Saving…' : 'Save and leave'}
             </button>
           </div>
         </Modal>

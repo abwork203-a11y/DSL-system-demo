@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -68,6 +68,21 @@ export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const roleLabel = user?.role === 'admin' ? 'Admin' : 'Sales rep';
 
+  // Live date and time
+  const [currentDateTime, setCurrentDateTime] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentDateTime(new Date());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  // Zones come back on the signed-in user as [{ id, name }]. Only reps are
+  // limited by zone; admins see everything, so they get no zone line.
+  const zoneNames = Array.isArray(user?.zones) ? user.zones.map((z) => z.name) : null;
+
   const handleLogout = async () => {
     await logout();
     navigate('/login');
@@ -132,7 +147,14 @@ export default function Layout() {
         <div className="sidebar-footer">
           <div className="sidebar-user">
             <strong>{user?.name}</strong>
-            {roleLabel.toLowerCase() !== (user?.name || '').toLowerCase() && roleLabel}
+            {roleLabel}
+            {!isAdmin && zoneNames && (
+              <span className="sidebar-user-zones">
+                {zoneNames.length === 0
+                  ? 'No zone assigned'
+                  : `${zoneNames.length === 1 ? 'Zone' : 'Zones'}: ${zoneNames.join(', ')}`}
+              </span>
+            )}
           </div>
 
           <NavLink
@@ -146,15 +168,7 @@ export default function Layout() {
             Account settings
           </NavLink>
 
-          <button
-            className="sidebar-link"
-            style={{
-              width: '100%',
-              background: 'none',
-              border: 'none',
-            }}
-            onClick={handleLogout}
-          >
+          <button className="sidebar-link sidebar-logout" onClick={handleLogout}>
             <span className="sidebar-icon">
               <LogOut size={16} strokeWidth={2} />
             </span>
@@ -177,7 +191,27 @@ export default function Layout() {
             <Menu size={22} strokeWidth={2} />
           </button>
 
-          <LogoMark size={24} className="topbar-mark" />
+          <div className="topbar-date-time">
+
+            <span className="topbar-date">
+              {currentDateTime.toLocaleDateString(undefined, {
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+            </span>
+
+            <span className="topbar-divider">•</span>
+
+            <span className="topbar-time">
+              {currentDateTime.toLocaleTimeString([], {
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
+            </span>
+
+          </div>
         </header>
 
         {/* Month-end backup reminder — admin-only, matches who can reach /backup */}

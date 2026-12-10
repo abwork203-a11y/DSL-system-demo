@@ -371,11 +371,29 @@ body { font-variant-numeric: tabular-nums; }
 }
 .status-modal .modal-actions { justify-content: flex-end; }
 
-/* Topbar only exists for the mobile menu button now (the clock is gone) */
-.topbar-mark { margin-left: auto; }
+.site-footer-version { margin-left: 10px; color: var(--ink-faint); }
 
-@media (min-width: 769px) {
-  .topbar { display: none; }
+/* Sidebar: signed-in user, with zones for sales reps */
+.sidebar-user-zones {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sidebar-muted);
 }
 
-.site-footer-version { margin-left: 10px; color: var(--ink-faint); }
+/* Log out lines up with Account settings (it is a <button>, so it needs
+   the same left border and padding the links get) */
+.sidebar-footer button.sidebar-link {
+  width: 100%;
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Dates stay on one line */
+td[data-label="Date"],
+.dashboard-orders-table td:nth-child(3) { white-space: nowrap; }
