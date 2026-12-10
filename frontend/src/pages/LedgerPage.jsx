@@ -363,7 +363,7 @@ export default function LedgerPage() {
 
           <p>
             {distributor
-              ? `${distributor.name} — running balance`
+              ? `Running balance for ${distributor.name}`
               : `All distributors${
                   pagination
                     ? ` · ${pagination.total} entries`
@@ -962,7 +962,7 @@ export default function LedgerPage() {
                       {e.order_number || '—'}
                     </td>
 
-                    <td className="capitalize" data-label="Payment Term">
+                    <td className="capitalize" data-label="Payment term">
                       {e.payment_term || '—'}
                     </td>
 
@@ -979,7 +979,7 @@ export default function LedgerPage() {
                       {money(e.amount)}
                     </td>
 
-                    <td className="num" data-label="Running Balance">
+                    <td className="num" data-label="Running balance">
                       {money(
                         e.running_balance
                       )}

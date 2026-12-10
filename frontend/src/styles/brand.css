@@ -240,11 +240,6 @@ td[data-label="Order #"],
 td[data-label="Order"] { white-space: nowrap; }
 
 
-/* ── Login: small logo above the name ─────────────────────── */
-
-.auth-logo { margin-bottom: 14px; }
-
-
 /* ── Sidebar: no scrollbar; the account/log-out footer stays pinned
       and only the nav scrolls (by wheel or touch) on short screens ── */
 
@@ -298,3 +293,89 @@ td[data-label="Order"] { white-space: nowrap; }
 
 /* hero placeholder: same box as the real hero, neutral fill, no mark */
 .dashboard-hero-loading { background: var(--rule); }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   PLAIN PASS: removing the usual generated-UI tells
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Numbers use the body font with tabular figures instead of a
+   monospace face (they still line up in columns). */
+:root { --font-mono: var(--font-body); }
+body { font-variant-numeric: tabular-nums; }
+
+/* Sentence-case labels instead of small tracked-out capitals */
+.data-table th,
+.data-table td[data-label]::before,
+.toolbar-group > label,
+.ledger-control-group > label,
+.ledger-month-picker-caption,
+.stat-label,
+.stepper-item,
+.order-builder-divider h3,
+.list-card-value-label {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.data-table th { font-size: 12.5px; font-weight: 600; }
+.toolbar-group > label,
+.ledger-control-group > label { font-size: 12.5px; font-weight: 500; color: var(--ink-muted); }
+.stat-label { font-size: 13px; font-weight: 500; color: var(--ink-muted); }
+
+.badge {
+  text-transform: capitalize;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* No accent stripes: top borders on bars and modals, left borders on cards */
+.toolbar,
+.ledger-control-bar { border-top: 1px solid var(--rule); }
+.modal,
+.auth-card { border-top: 0; }
+.order-builder-divider { border-top-width: 1px; }
+.backup-reminder-banner { border-left-width: 1px; margin-top: 16px; }
+
+.recent-order-card,
+.list-card,
+.pill-card,
+.pill-card[data-status] {
+  border: 1px solid var(--rule);
+  box-shadow: none;
+}
+
+@media (max-width: 640px) {
+  .data-table tr,
+  .data-table tr[data-status] {
+    border-left: 1px solid var(--rule);
+    box-shadow: none;
+  }
+}
+
+/* Flat surfaces: borders do the work, not drop shadows */
+.card,
+.stat-card,
+.toolbar,
+.ledger-control-bar { box-shadow: none; }
+
+/* Status dialogs: left-aligned, small icon tile (the logo's shape),
+   not a big icon in a circle centred above the title */
+.status-modal { text-align: left; padding: 24px; }
+.status-modal-icon {
+  width: 40px;
+  height: 40px;
+  margin: 0 0 14px;
+  border-radius: 10px;
+}
+.status-modal .modal-actions { justify-content: flex-end; }
+
+/* Topbar only exists for the mobile menu button now (the clock is gone) */
+.topbar-mark { margin-left: auto; }
+
+@media (min-width: 769px) {
+  .topbar { display: none; }
+}
+
+.site-footer-version { margin-left: 10px; color: var(--ink-faint); }

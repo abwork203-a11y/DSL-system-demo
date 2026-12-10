@@ -78,7 +78,7 @@ export function SuccessModal({ title, message, primaryLabel = 'Close', onPrimary
   );
 }
 
-export function ErrorModal({ title = 'Something went wrong!', message, detail, retryLabel = 'Try Again', onRetry, onClose }) {
+export function ErrorModal({ title = 'Request failed', message, detail, retryLabel = 'Try again', onRetry, onClose }) {
   return (
     <StatusModalShell tone="negative" icon={XCircle} title={title} onClose={onClose}>
       {message && <p className="status-modal-message">{message}</p>}

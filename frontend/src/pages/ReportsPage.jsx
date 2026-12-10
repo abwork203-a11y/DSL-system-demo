@@ -79,7 +79,7 @@ export default function ReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month]);
 
-  const periodSuffix = month ? ` — ${monthLabel(month, true)}` : '';
+  const periodSuffix = month ? `, ${monthLabel(month, true)}` : '';
 
   const handleExport = async (which, format) => {
     if (exportingRef.current) return; // one export at a time — all three buttons are disabled while this is true, but a fast double-click on the same button could still slip through without this
@@ -104,7 +104,6 @@ export default function ReportsPage() {
       <div className="page-header">
         <div>
           <h1>Reports</h1>
-          <p>Sales performance and export tools.</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           <button
@@ -139,7 +138,7 @@ export default function ReportsPage() {
       </div>
 
       <div className="card">
-        <h2 style={{ marginBottom: 16 }}>Top Distributors by Sales{periodSuffix}</h2>
+        <h2 style={{ marginBottom: 16 }}>Top distributors by sales{periodSuffix}</h2>
         {loading ? <ChartSkeleton height={260} /> : byDistributor.length === 0 ? <div className="empty-state">No sales data yet.</div> : (
           <ResponsiveContainer width="100%" height={Math.max(220, byDistributor.length * 34)}>
             <BarChart data={byDistributor} layout="vertical" margin={{ left: 40 }}>
@@ -154,7 +153,7 @@ export default function ReportsPage() {
       </div>
 
       <div className="card">
-        <h2 style={{ marginBottom: 14 }}>Sales Rep Performance{periodSuffix}</h2>
+        <h2 style={{ marginBottom: 14 }}>Sales rep performance{periodSuffix}</h2>
         {loading ? <TableSkeleton columns={3} rows={3} /> : (
           <>
             {/* Small screens: pill cards (shown only below 640px).
@@ -172,7 +171,7 @@ export default function ReportsPage() {
                       <span className="pill-card-row-value">{r.order_count}</span>
                     </div>
                     <div className="pill-card-row">
-                      <span className="pill-card-row-label">Total Sales</span>
+                      <span className="pill-card-row-label">Total sales</span>
                       <span className="pill-card-row-value">{money(r.total_sales)}</span>
                     </div>
                   </div>
@@ -184,13 +183,13 @@ export default function ReportsPage() {
             {/* Larger screens: the original table, unchanged. */}
             <div className="table-wrap">
               <table className="data-table">
-                <thead><tr><th>Rep</th><th className="num">Orders</th><th className="num">Total Sales</th></tr></thead>
+                <thead><tr><th>Rep</th><th className="num">Orders</th><th className="num">Total sales</th></tr></thead>
                 <tbody>
                   {byRep.map((r) => (
                     <tr key={r.id}>
                       <td data-label="Rep">{r.name}</td>
                       <td className="num" data-label="Orders">{r.order_count}</td>
-                      <td className="num" data-label="Total Sales">{money(r.total_sales)}</td>
+                      <td className="num" data-label="Total sales">{money(r.total_sales)}</td>
                     </tr>
                   ))}
                   {byRep.length === 0 && <tr><td colSpan={3}><div className="empty-state">No sales reps yet.</div></td></tr>}
@@ -202,7 +201,7 @@ export default function ReportsPage() {
       </div>
 
       <div className="card">
-        <h2 style={{ marginBottom: 14 }}>Top Products by Revenue{periodSuffix}</h2>
+        <h2 style={{ marginBottom: 14 }}>Top products by revenue{periodSuffix}</h2>
         {loading ? <TableSkeleton columns={4} rows={5} /> : (
           <>
             {/* Small screens: pill cards (shown only below 640px). */}
@@ -216,7 +215,7 @@ export default function ReportsPage() {
                   <div className="pill-card-divider" />
                   <div className="pill-card-rows">
                     <div className="pill-card-row">
-                      <span className="pill-card-row-label">Qty Sold</span>
+                      <span className="pill-card-row-label">Qty sold</span>
                       <span className="pill-card-row-value">{Number(p.total_quantity)}</span>
                     </div>
                     <div className="pill-card-row">
@@ -232,13 +231,13 @@ export default function ReportsPage() {
             {/* Larger screens: the original table, unchanged. */}
             <div className="table-wrap">
               <table className="data-table">
-                <thead><tr><th>Product</th><th>Manufacturer</th><th className="num">Qty Sold</th><th className="num">Revenue</th></tr></thead>
+                <thead><tr><th>Product</th><th>Manufacturer</th><th className="num">Qty sold</th><th className="num">Revenue</th></tr></thead>
                 <tbody>
                   {topProducts.map((p) => (
                     <tr key={p.id}>
                       <td data-label="Product">{p.name}</td>
                       <td data-label="Manufacturer">{p.manufacturer_name}</td>
-                      <td className="num" data-label="Qty Sold">{Number(p.total_quantity)}</td>
+                      <td className="num" data-label="Qty sold">{Number(p.total_quantity)}</td>
                       <td className="num" data-label="Revenue">{money(p.total_revenue)}</td>
                     </tr>
                   ))}
@@ -301,7 +300,7 @@ export default function ReportsPage() {
       )}
 
       {pickerOpen && (
-        <Modal title="Select Month" onClose={() => setPickerOpen(false)}>
+        <Modal title="Select month" onClose={() => setPickerOpen(false)}>
           <MonthPicker value={month} onChange={setMonth} allowAll />
           <p className="period-note" style={{ margin: '14px 0 16px' }}>
             Applies to distributors, reps and products. The monthly trend always shows the last 12 months, and exports are not filtered.

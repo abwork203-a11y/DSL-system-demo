@@ -167,7 +167,7 @@ export default function OrderDetailPage() {
   const handleCancelOrder = () => confirm({
     title: 'Cancel this order?',
     message: "This will reverse this order's effect on the distributor's ledger balance. The order record itself is kept for history, just marked cancelled.",
-    confirmLabel: 'Cancel Order',
+    confirmLabel: 'Cancel order',
     danger: true,
     onConfirm: async () => {
       await ordersApi.cancel(id);
@@ -178,8 +178,8 @@ export default function OrderDetailPage() {
 
   const handleDeleteOrder = () => confirm({
     title: 'Delete this order?',
-    message: 'This is permanent and cannot be undone — unlike Cancel, the order record itself will be removed entirely.',
-    confirmLabel: 'Delete Order',
+    message: 'This cannot be undone. Unlike Cancel, the order record itself will be removed entirely.',
+    confirmLabel: 'Delete order',
     danger: true,
     onConfirm: async () => {
       try {
@@ -226,7 +226,7 @@ export default function OrderDetailPage() {
       <div className="page-header">
         <div>
           <Link to="/orders" className="link-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginBottom: 10, fontSize: 13 }}>
-            <ArrowLeft size={14} /> Back to Orders
+            <ArrowLeft size={14} /> Back to orders
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h1>{order.order_number}</h1>
@@ -234,18 +234,18 @@ export default function OrderDetailPage() {
           </div>
           <p>
             <Link to={`/ledger?distributor_id=${order.distributor_id}`} className="link-btn">{order.distributor_name}</Link>
-            {' · '}{formatDate(order.order_date)}
-            {' · '}<span style={{ textTransform: 'capitalize' }}>{order.payment_term}</span>
+            {', '}{formatDate(order.order_date)}
+            {', '}<span style={{ textTransform: 'capitalize' }}>{order.payment_term}</span>
             {order.created_by_name ? ` · created by ${order.created_by_name}` : ''}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-secondary" onClick={() => setDownloadOpen(true)}>Download</button>
           {order.order_status !== 'cancelled' && (
-            <button className="btn btn-secondary" onClick={handleCancelOrder}>Cancel Order</button>
+            <button className="btn btn-secondary" onClick={handleCancelOrder}>Cancel order</button>
           )}
           {isAdmin && (
-            <button className="btn btn-danger" onClick={handleDeleteOrder}>Delete Order</button>
+            <button className="btn btn-danger" onClick={handleDeleteOrder}>Delete order</button>
           )}
         </div>
       </div>
@@ -274,21 +274,21 @@ export default function OrderDetailPage() {
                   <div className="info-strip-item">
                     <CalendarDays size={18} />
                     <div>
-                      <div className="stat-label">Order Date</div>
+                      <div className="stat-label">Order date</div>
                       <div>{formatDate(order.order_date)}</div>
                     </div>
                   </div>
                   <div className="info-strip-item">
                     <CreditCard size={18} />
                     <div>
-                      <div className="stat-label">Payment Term</div>
+                      <div className="stat-label">Payment term</div>
                       <div style={{ textTransform: 'capitalize' }}>{order.payment_term}</div>
                     </div>
                   </div>
                   <div className="info-strip-item">
                     <Wallet size={18} />
                     <div>
-                      <div className="stat-label">Order Status</div>
+                      <div className="stat-label">Order status</div>
                       {isAdmin ? (
                         <select
                           value={order.order_status}
@@ -319,7 +319,7 @@ export default function OrderDetailPage() {
 
           {tab === 'items' && (
             <div className="card">
-              <h2 style={{ marginBottom: 14 }}>Line Items</h2>
+              <h2 style={{ marginBottom: 14 }}>Line items</h2>
               <div>
                 {order.items.map((it) => (
                   <div key={it.id} className="pill-card">
@@ -335,11 +335,11 @@ export default function OrderDetailPage() {
                         <span className="pill-card-row-value">{Number(it.quantity)}</span>
                       </div>
                       <div className="pill-card-row">
-                        <span className="pill-card-row-label">Unit Price</span>
+                        <span className="pill-card-row-label">Unit price</span>
                         <span className="pill-card-row-value">{money(it.price_at_time_of_order)}</span>
                       </div>
                       <div className="pill-card-row pill-card-row-muted">
-                        <span className="pill-card-row-label">Line Price</span>
+                        <span className="pill-card-row-label">Line price</span>
                         <span className="pill-card-row-value">{money(it.line_total)}</span>
                       </div>
                     </div>
@@ -362,11 +362,11 @@ export default function OrderDetailPage() {
         <div className="order-detail-sidebar">
 
           <div className="card">
-            <h3 style={{ marginBottom: 4 }}>Payment Information</h3>
-            <div className="summary-row"><span className="summary-row-label">Discount Amount</span><span className="summary-row-value">{money(order.discount)}</span></div>
+            <h3 style={{ marginBottom: 4 }}>Payment information</h3>
+            <div className="summary-row"><span className="summary-row-label">Discount amount</span><span className="summary-row-value">{money(order.discount)}</span></div>
             <div className="summary-row"><span className="summary-row-label">Freight</span><span className="summary-row-value">{money(order.freight_cost)}</span></div>
-            <div className="summary-row"><span className="summary-row-label">Balance Remaining</span><span className="summary-row-value">{money(balanceRemaining)}</span></div>
-            <div className="summary-row"><span className="summary-row-label">Paid Amount</span><span className="summary-row-value">{money(order.amount_paid)}</span></div>
+            <div className="summary-row"><span className="summary-row-label">Balance remaining</span><span className="summary-row-value">{money(balanceRemaining)}</span></div>
+            <div className="summary-row"><span className="summary-row-label">Paid amount</span><span className="summary-row-value">{money(order.amount_paid)}</span></div>
             {balanceRemaining > 0 && (
               <button
                 className="btn"
@@ -379,7 +379,7 @@ export default function OrderDetailPage() {
           </div>
 
           <div className="card">
-            <h3 style={{ marginBottom: 10 }}>Recent Activity</h3>
+            <h3 style={{ marginBottom: 10 }}>Recent activity</h3>
             <ActivityList entries={activity.slice(0, 4)} />
           </div>
 
@@ -396,14 +396,14 @@ export default function OrderDetailPage() {
       )}
 
       {payOpen && (
-        <Modal title="Record Payment" onClose={() => setPayOpen(false)}>
+        <Modal title="Record payment" onClose={() => setPayOpen(false)}>
           <form onSubmit={handlePay}>
             <div className="field">
               <label>Amount (balance remaining: {money(balanceRemaining)})</label>
               <input type="number" min="0.01" max={balanceRemaining} step="0.01" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} required />
             </div>
             <button className="btn" type="submit" disabled={paying} style={{ width: '100%', justifyContent: 'center' }}>
-              {paying ? 'Recording…' : 'Record Payment'}
+              {paying ? 'Recording…' : 'Record payment'}
             </button>
           </form>
         </Modal>

@@ -68,7 +68,7 @@ export default function BackupReminder() {
   return (
     <div className="backup-reminder-banner">
       <CloudUpload size={16} strokeWidth={2} />
-      <span>It's the last week of the month — don't forget to back up before it ends.</span>
+      <span>Back up before the month ends.</span>
       <button
         className="link-btn"
         onClick={() => {
@@ -76,9 +76,9 @@ export default function BackupReminder() {
           navigate('/backup');
         }}
       >
-        Go to Backup →
+        Go to backup
       </button>
-      <button className="backup-reminder-dismiss" onClick={dismiss} aria-label="Dismiss — remind me tomorrow">
+      <button className="backup-reminder-dismiss" onClick={dismiss} aria-label="Dismiss until tomorrow">
         <X size={14} strokeWidth={2} />
       </button>
     </div>

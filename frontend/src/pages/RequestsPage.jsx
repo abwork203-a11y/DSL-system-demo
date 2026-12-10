@@ -93,7 +93,7 @@ export default function RequestsPage() {
     }
     if (r.type === 'credit_extension') return `New credit limit: ${money(p.new_limit)}`;
     if (r.type === 'price_override') return `${productName.get(p.product_id) || `Product #${p.product_id}`} at ${money(p.price)}`;
-    if (r.type === 'distributor_create') return [p.city, p.area].filter(Boolean).join(' · ') || zoneName(p.zone_id) || 'New distributor';
+    if (r.type === 'distributor_create') return [p.city, p.area].filter(Boolean).join(', ') || zoneName(p.zone_id) || 'New distributor';
     return '';
   };
 
@@ -276,7 +276,7 @@ export default function RequestsPage() {
       </div>
 
       {reviewing && (
-        <Modal title={`Request #${reviewing.id} — ${TYPE_LABELS[reviewing.type] || reviewing.type}`} onClose={() => !acting && setReviewing(null)} width={640}>
+        <Modal title={`${TYPE_LABELS[reviewing.type] || reviewing.type} request #${reviewing.id}`} onClose={() => !acting && setReviewing(null)} width={640}>
           <p style={{ margin: '0 0 14px' }}>
             Submitted by <strong>{reviewing.requested_by_name || 'a sales rep'}</strong> on {fmtDate(reviewing.created_at)}
           </p>
@@ -291,7 +291,7 @@ export default function RequestsPage() {
             />
           ) : (
             <p style={{ margin: '0 0 12px' }}>
-              <strong>{reviewing.distributor_name}</strong> — {summary(reviewing)}
+              <strong>{reviewing.distributor_name}</strong>: {summary(reviewing)}
             </p>
           )}
           {reviewing.reason && <p style={{ margin: '0 0 12px', color: 'var(--ink-muted)' }}>Reason: {reviewing.reason}</p>}

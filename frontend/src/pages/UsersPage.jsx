@@ -177,11 +177,11 @@ export default function UsersPage() {
     <div className="content">
       <div className="page-header">
         <div>
-          <h1>Sales Reps &amp; Admins</h1>
+          <h1>Sales reps and admins</h1>
           <p>{rows.length} accounts</p>
         </div>
         <div className="page-header-actions">
-          <button className="btn btn-secondary" onClick={() => setZonesOpen(true)}><Plus size={16} /> Add Zone</button>
+          <button className="btn btn-secondary" onClick={() => setZonesOpen(true)}><Plus size={16} /> Add zone</button>
           <button className="btn" onClick={openNew}><Plus size={16} /> Add Account</button>
         </div>
       </div>
@@ -261,7 +261,7 @@ export default function UsersPage() {
       </div>
 
       {zonesOpen && (
-        <Modal title="Manage Zones" onClose={() => setZonesOpen(false)}>
+        <Modal title="Manage zones" onClose={() => setZonesOpen(false)}>
           <div className="zone-list">
             {zones.map((z) => (
               <div key={z.id} className="zone-list-row">
@@ -283,14 +283,14 @@ export default function UsersPage() {
               autoFocus
             />
             <button className="btn" type="submit" disabled={creatingZone}>
-              {creatingZone ? 'Adding…' : 'Add Zone'}
+              {creatingZone ? 'Adding…' : 'Add zone'}
             </button>
           </form>
         </Modal>
       )}
 
       {editing !== null && (
-        <Modal title={editing.id ? 'Edit Account' : 'Add Account'} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? 'Edit account' : 'Add account'} onClose={() => setEditing(null)}>
           <form onSubmit={handleSave}>
             <div className="field">
               <label>Name</label>
@@ -332,7 +332,7 @@ export default function UsersPage() {
                   onChange={(e) => setField('role', e.target.value)}
                   disabled={editing.id === currentUser.id}
                 >
-                  <option value="sales_rep">Sales Rep</option>
+                  <option value="sales_rep">Sales rep</option>
                   <option value="admin">Admin</option>
                 </select>
                 {fieldErrors.role && <FieldError message={fieldErrors.role} />}
@@ -346,13 +346,13 @@ export default function UsersPage() {
                       {z.name}
                     </label>
                   ))}
-                  {zones.length === 0 && <span style={{ color: 'var(--ink-muted)' }}>No zones yet — close this and click Add Zone.</span>}
+                  {zones.length === 0 && <span style={{ color: 'var(--ink-muted)' }}>No zones yet. Close this and click Add zone.</span>}
                 </div>
                 {fieldErrors.zone_ids && <FieldError message={fieldErrors.zone_ids} />}
               </div>
             </div>
             <button className="btn" type="submit" disabled={saving} style={{ width: '100%', justifyContent: 'center' }}>
-              {saving ? 'Saving…' : 'Save Account'}
+              {saving ? 'Saving…' : 'Save account'}
             </button>
           </form>
         </Modal>

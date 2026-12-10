@@ -5,7 +5,6 @@ import { apiErrorMessage } from '../api/client';
 import { APP_NAME } from '../config';
 import Footer from '../components/Footer';
 import PasswordInput from '../components/PasswordInput';
-import LogoMark from '../components/LogoMark';
 
 export default function LoginPage() {
   const { login, completeMfaLogin } = useAuth();
@@ -57,11 +56,10 @@ export default function LoginPage() {
       <div className="auth-center">
         <div className="auth-card">
           <div style={{ marginBottom: 22 }}>
-            <LogoMark size={40} className="auth-logo" />
             <h1>{APP_NAME}<span style={{ color: 'var(--accent)' }}>.</span></h1>
-            <p style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>
-              {mfaToken ? 'Two-factor verification' : 'Distribution Sales & Ledger Management'}
-            </p>
+            {mfaToken && (
+              <p style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>Two-factor verification</p>
+            )}
           </div>
           {error && <div className="error-banner">{error}</div>}
 
@@ -101,11 +99,11 @@ export default function LoginPage() {
                 />
               </div>
               <button className="btn" type="submit" disabled={loading} style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}>
-                {loading ? 'Verifying…' : 'Verify & Sign in'}
+                {loading ? 'Verifying…' : 'Verify and sign in'}
               </button>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14 }}>
                 <button type="button" className="link-btn" onClick={() => { setMfaToken(null); setCode(''); setError(''); }}>
-                  ← Back
+                  Back
                 </button>
                 <button type="button" className="link-btn" onClick={() => { setUseBackupCode(!useBackupCode); setCode(''); setError(''); }}>
                   {useBackupCode ? 'Use authenticator code instead' : 'Use a backup code instead'}

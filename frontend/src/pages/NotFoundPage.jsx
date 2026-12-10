@@ -6,9 +6,9 @@ export default function NotFoundPage() {
       <div className="card" style={{ maxWidth: 420, textAlign: 'center', marginTop: 60 }}>
         <h1 style={{ marginBottom: 8 }}>Page not found</h1>
         <p style={{ color: 'var(--ink-muted)', marginBottom: 20 }}>
-          The page you're looking for doesn't exist or may have moved.
+          That page doesn't exist.
         </p>
-        <Link to="/" className="btn">Back to Dashboard</Link>
+        <Link to="/" className="btn">Go to dashboard</Link>
       </div>
     </div>
   );

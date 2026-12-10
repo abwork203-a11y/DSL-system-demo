@@ -121,7 +121,7 @@ export default function ProductsPage() {
 
       {mfgs.length === 0 && !loading && (
         <div className="error-banner">
-          Add a manufacturer first — products must be linked to one.
+          Add a manufacturer first. Products must be linked to one.
         </div>
       )}
 
@@ -167,11 +167,11 @@ export default function ProductsPage() {
                     <button className="btn-ghost" onClick={() => handleDelete(p)} title="Delete" aria-label="Delete"><Trash2 size={15} /></button>
                   </div>
                   <div className="pill-card-row">
-                    <span className="pill-card-row-label">Retail Price</span>
+                    <span className="pill-card-row-label">Retail price</span>
                     <span className="pill-card-row-value">{money(p.retail_price)}</span>
                   </div>
                   <div className="pill-card-row pill-card-row-muted">
-                    <span className="pill-card-row-label">Invoice Price</span>
+                    <span className="pill-card-row-label">Invoice price</span>
                     <span className="pill-card-row-value">{money(p.price)}</span>
                   </div>
                 </div>
@@ -186,8 +186,8 @@ export default function ProductsPage() {
                   <th>Product</th>
                   <th>Manufacturer</th>
                   <th>Size / Packaging</th>
-                  <th className="num">Retail Price</th>
-                  <th className="num">Invoice Price</th>
+                  <th className="num">Retail price</th>
+                  <th className="num">Invoice price</th>
                   <th>Status</th>
                   <th></th>
                 </tr>
@@ -198,8 +198,8 @@ export default function ProductsPage() {
                     <td data-label="Product"><strong>{p.name}</strong></td>
                     <td data-label="Manufacturer">{p.manufacturer_name}</td>
                     <td data-label="Size / Packaging">{p.size_packaging || '—'}</td>
-                    <td className="num" data-label="Retail Price">{money(p.retail_price)}</td>
-                    <td className="num" data-label="Invoice Price">{money(p.price)}</td>
+                    <td className="num" data-label="Retail price">{money(p.retail_price)}</td>
+                    <td className="num" data-label="Invoice price">{money(p.price)}</td>
                     <td data-label="Status">{p.is_active ? <span className="badge badge-green">active</span> : <span className="badge badge-neutral">inactive</span>}</td>
                     <td className="table-actions">
                     <label className="switch" title={p.is_active ? 'Mark inactive' : 'Reactivate'}>
@@ -224,7 +224,7 @@ export default function ProductsPage() {
       </div>
 
       {editing !== null && (
-        <Modal title={editing.id ? 'Edit Product' : 'Add Product'} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? 'Edit product' : 'Add product'} onClose={() => setEditing(null)}>
           <form onSubmit={handleSave}>
             <div className="field">
               <label>Manufacturer</label>
@@ -234,7 +234,7 @@ export default function ProductsPage() {
               </select>
             </div>
             <div className="field">
-              <label>Product Name</label>
+              <label>Product name</label>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             </div>
             <div className="field-row">
@@ -243,16 +243,16 @@ export default function ProductsPage() {
                 <input value={form.size_packaging} onChange={(e) => setForm({ ...form, size_packaging: e.target.value })} placeholder="e.g. 500ml x 24" />
               </div>
               <div className="field">
-                <label>Invoice Price</label>
+                <label>Invoice price</label>
                 <input type="number" step="0.01" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
               </div>
             </div>
             <div className="field">
-              <label>Retail Price</label>
+              <label>Retail price</label>
               <input type="number" step="0.01" min="0" value={form.retail_price} onChange={(e) => setForm({ ...form, retail_price: e.target.value })} required />
             </div>
             <button className="btn" type="submit" disabled={saving} style={{ width: '100%', justifyContent: 'center' }}>
-              {saving ? 'Saving…' : 'Save Product'}
+              {saving ? 'Saving…' : 'Save product'}
             </button>
           </form>
         </Modal>

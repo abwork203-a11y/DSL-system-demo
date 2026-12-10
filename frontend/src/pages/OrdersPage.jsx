@@ -142,7 +142,7 @@ export default function OrdersPage() {
           <h1>Orders</h1>
           <p>{pagination?.total ?? '…'} order{pagination?.total === 1 ? '' : 's'}</p>
         </div>
-        <Link to="/orders/new" className="btn">+ New Order</Link>
+        <Link to="/orders/new" className="btn">+ New order</Link>
       </div>
 
       <div className="page-tabs">
@@ -183,7 +183,7 @@ export default function OrdersPage() {
             </select>
           </div>
           <div className="toolbar-group">
-            <label htmlFor="orders-order-status">Order Status</label>
+            <label htmlFor="orders-order-status">Order status</label>
             <select id="orders-order-status" value={orderStatus} onChange={(e) => updateFilter(setOrderStatus)(e.target.value)}>
               <option value="">All order statuses</option>
               <option value="pending">Pending</option>
@@ -193,7 +193,7 @@ export default function OrdersPage() {
             </select>
           </div>
           <div className="toolbar-group">
-            <label htmlFor="orders-payment-status">Payment Status</label>
+            <label htmlFor="orders-payment-status">Payment status</label>
             <select id="orders-payment-status" value={paymentStatus} onChange={(e) => updateFilter(setPaymentStatus)(e.target.value)}>
               <option value="">All payment statuses</option>
               <option value="unpaid">Unpaid</option>
@@ -363,7 +363,7 @@ export default function OrdersPage() {
                   <th>Distributor</th>
                   <th>Progress</th>
                   <th>Items</th>
-                  <th>Last Edited</th>
+                  <th>Last edited</th>
                   <th></th>
                 </tr>
               </thead>
@@ -373,7 +373,7 @@ export default function OrdersPage() {
                     <td data-label="Distributor"><strong>{d.distributorName || 'No distributor selected'}</strong></td>
                     <td data-label="Progress">{ORDER_STEPS[d.step] || ORDER_STEPS[0]}</td>
                     <td data-label="Items">{d.items?.length || 0} item{(d.items?.length || 0) === 1 ? '' : 's'}</td>
-                    <td data-label="Last Edited">{formatRelativeTime(d.updatedAt)}</td>
+                    <td data-label="Last edited">{formatRelativeTime(d.updatedAt)}</td>
                     <td className="table-actions">
                       <button className="btn btn-secondary btn-sm" onClick={() => handleResume(d)}>Resume</button>
                       <button className="btn-ghost" onClick={() => handleDiscard(d)} title="Discard draft" aria-label="Discard draft"><Trash2 size={15} /></button>

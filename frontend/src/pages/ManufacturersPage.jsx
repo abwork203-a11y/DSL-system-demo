@@ -119,7 +119,7 @@ export default function ManufacturersPage() {
                   <div className="pill-card-name">{m.name}</div>
                   {(m.contact_name || m.contact_phone) && (
                     <div className="pill-card-sub">
-                      {m.contact_name || '—'}{m.contact_phone ? ` · ${m.contact_phone}` : ''}
+                      {m.contact_name || '—'}{m.contact_phone ? `, ${m.contact_phone}` : ''}
                     </div>
                   )}
                 </div>
@@ -140,7 +140,7 @@ export default function ManufacturersPage() {
                     </span>
                   </div>
                   <div className="pill-card-row">
-                    <span className="pill-card-row-label">Balance Owed</span>
+                    <span className="pill-card-row-label">Balance owed</span>
                     <span className="pill-card-row-value">{money(m.balance)}</span>
                   </div>
                 </div>
@@ -154,7 +154,7 @@ export default function ManufacturersPage() {
                 <tr>
                   <th>Name</th>
                   <th>Contact</th>
-                  <th className="num">Balance Owed</th>
+                  <th className="num">Balance owed</th>
                   <th>Status</th>
                   <th></th>
                 </tr>
@@ -163,8 +163,8 @@ export default function ManufacturersPage() {
                 {rows.map((m) => (
                   <tr key={m.id} data-status={m.is_active ? 'active' : 'inactive'}>
                     <td data-label="Name"><strong>{m.name}</strong></td>
-                    <td data-label="Contact">{m.contact_name || '—'}{m.contact_phone ? ` · ${m.contact_phone}` : ''}</td>
-                    <td className="num" data-label="Balance Owed">{money(m.balance)}</td>
+                    <td data-label="Contact">{m.contact_name || '—'}{m.contact_phone ? `, ${m.contact_phone}` : ''}</td>
+                    <td className="num" data-label="Balance owed">{money(m.balance)}</td>
                     <td data-label="Status">{m.is_active ? <span className="badge badge-green">active</span> : <span className="badge badge-neutral">inactive</span>}</td>
                     <td className="table-actions">
                       <button className="btn-ghost" onClick={() => openEdit(m)} title="Edit" aria-label="Edit"><Pencil size={15} /></button>
@@ -192,7 +192,7 @@ export default function ManufacturersPage() {
       </div>
 
       {editing !== null && (
-        <Modal title={editing.id ? 'Edit Manufacturer' : 'Add Manufacturer'} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? 'Edit manufacturer' : 'Add manufacturer'} onClose={() => setEditing(null)}>
           <form onSubmit={handleSave}>
             <div className="field">
               <label>Name</label>
@@ -200,24 +200,24 @@ export default function ManufacturersPage() {
             </div>
             <div className="field-row">
               <div className="field">
-                <label>Contact Name</label>
+                <label>Contact name</label>
                 <input value={form.contact_name} onChange={(e) => setForm({ ...form, contact_name: e.target.value })} />
               </div>
               <div className="field">
-                <label>Contact Phone</label>
+                <label>Contact phone</label>
                 <input value={form.contact_phone} onChange={(e) => setForm({ ...form, contact_phone: e.target.value })} />
               </div>
             </div>
             <div className="field">
-              <label>Contact Email</label>
+              <label>Contact email</label>
               <input type="email" value={form.contact_email} onChange={(e) => setForm({ ...form, contact_email: e.target.value })} />
             </div>
             <div className="field">
-              <label>Opening Balance Owed</label>
+              <label>Opening balance owed</label>
               <input type="number" step="0.01" value={form.balance} onChange={(e) => setForm({ ...form, balance: e.target.value })} />
             </div>
             <button className="btn" type="submit" disabled={saving} style={{ width: '100%', justifyContent: 'center' }}>
-              {saving ? 'Saving…' : 'Save Manufacturer'}
+              {saving ? 'Saving…' : 'Save manufacturer'}
             </button>
           </form>
         </Modal>

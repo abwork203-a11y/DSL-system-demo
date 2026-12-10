@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
   Plus,
   Eye,
   Calendar,
@@ -184,7 +183,7 @@ export default function DashboardPage() {
             className="btn dashboard-new-order"
           >
             <Plus size={17} strokeWidth={2} />
-            New Order
+            New order
           </Link>
 
         </div>
@@ -232,7 +231,6 @@ export default function DashboardPage() {
               </span>
               <Link to="/ledger">
                 Open ledger
-                <ArrowRight size={14} />
               </Link>
             </div>
 
@@ -278,11 +276,10 @@ export default function DashboardPage() {
       <div className="card dashboard-orders-card">
 
         <div className="dashboard-card-header">
-          <h3>Recent Orders</h3>
+          <h3>Recent orders</h3>
 
           <Link to="/orders" className="dashboard-card-action">
             View all
-            <ArrowRight size={14} />
           </Link>
         </div>
 
@@ -427,7 +424,7 @@ export default function DashboardPage() {
 
 
       {pickerOpen && (
-        <Modal title="Select Month" onClose={() => setPickerOpen(false)}>
+        <Modal title="Select month" onClose={() => setPickerOpen(false)}>
           <MonthPicker value={month} onChange={setMonth} />
           <p className="period-note" style={{ margin: '14px 0 16px' }}>
             Sales and order counts follow the selected month. Receivables, distributors and order status always show current figures.

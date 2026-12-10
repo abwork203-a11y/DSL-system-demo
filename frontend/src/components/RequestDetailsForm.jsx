@@ -26,10 +26,10 @@ export default function RequestDetailsForm({ request, productName, productPrice,
       <div className="request-form">
         <Field label="Name" value={p.name} />
         <div className="field-row">
-          <Field label="Contact Name" value={p.contact_name} />
-          <Field label="Contact Phone" value={p.contact_phone} />
+          <Field label="Contact name" value={p.contact_name} />
+          <Field label="Contact phone" value={p.contact_phone} />
         </div>
-        <Field label="Contact Email" value={p.contact_email} />
+        <Field label="Contact email" value={p.contact_email} />
         <Field label="Address" value={p.address} />
         <div className="field-row">
           <Field label="Zone" value={zoneName(p.zone_id)} />
@@ -90,14 +90,14 @@ export default function RequestDetailsForm({ request, productName, productPrice,
         </div>
 
         <div className="field-row">
-          <Field label="Discount Type" value={isPct ? 'Percentage' : 'Fixed amount'} />
+          <Field label="Discount type" value={isPct ? 'Percentage' : 'Fixed amount'} />
           <Field label={isPct ? 'Discount (%)' : 'Discount'} value={money(discount)} />
         </div>
         <div className="field-row">
           <Field label="Freight / Transport Cost" value={money(freight)} />
-          <Field label="Payment Term" value={p.payment_term} />
+          <Field label="Payment term" value={p.payment_term} />
         </div>
-        <Field label="Amount Paid Now" value={money(p.amount_paid)} />
+        <Field label="Amount paid now" value={money(p.amount_paid)} />
         <Field label="Notes" value={p.notes} multiline />
 
         <div className="request-form-total">

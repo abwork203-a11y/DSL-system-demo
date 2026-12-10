@@ -11,7 +11,7 @@ export default function LegalPageLayout({ title, children }) {
         <Link to="/" style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 18, textDecoration: 'none', color: 'var(--ink)' }}>
           {APP_NAME}<span style={{ color: 'var(--accent)' }}>.</span>
         </Link>
-        <Link to="/" className="link-btn">← Back to app</Link>
+        <Link to="/" className="link-btn">Back to app</Link>
       </div>
       <div className="content" style={{ maxWidth: 720, margin: '0 auto' }}>
         <h1 style={{ marginBottom: 20 }}>{title}</h1>

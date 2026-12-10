@@ -69,7 +69,7 @@ export default function DistributorsPage() {
   // Reps only see distributors in their assigned zones, so an empty list can
   // simply mean "no zone assigned yet" rather than "nothing exists".
   const emptyMessage = !isAdmin && !search && !status
-    ? 'No distributors to show. You only see distributors in your assigned zones — ask an admin to assign you a zone.'
+    ? 'No distributors to show. You only see distributors in your assigned zones. Ask an admin to assign you a zone.'
     : 'No distributors found.';
 
   const openNew = () => { setForm(EMPTY_FORM); setEditing({}); };
@@ -174,10 +174,10 @@ export default function DistributorsPage() {
               <div key={d.id} className="pill-card" data-status={d.status}>
                 <div className="pill-card-left">
                   <div className="pill-card-name">{d.name}</div>
-                  <div className="pill-card-sub">{[zoneName(d), d.city].filter(Boolean).join(' · ') || '—'}</div>
+                  <div className="pill-card-sub">{[zoneName(d), d.city].filter(Boolean).join(', ') || '—'}</div>
                   {(d.contact_name || d.contact_phone) && (
                     <div className="pill-card-meta">
-                      {d.contact_name || '—'}{d.contact_phone ? ` · ${d.contact_phone}` : ''}
+                      {d.contact_name || '—'}{d.contact_phone ? `, ${d.contact_phone}` : ''}
                     </div>
                   )}
                 </div>
@@ -223,8 +223,8 @@ export default function DistributorsPage() {
                 {rows.map((d) => (
                   <tr key={d.id} data-status={d.status} onClick={() => openEdit(d)} style={{ cursor: 'pointer' }}>
                     <td data-label="Name"><strong>{d.name}</strong></td>
-                    <td data-label="Zone / City">{[zoneName(d), d.city].filter(Boolean).join(' · ') || '—'}</td>
-                    <td data-label="Contact">{d.contact_name || '—'}{d.contact_phone ? ` · ${d.contact_phone}` : ''}</td>
+                    <td data-label="Zone / City">{[zoneName(d), d.city].filter(Boolean).join(', ') || '—'}</td>
+                    <td data-label="Contact">{d.contact_name || '—'}{d.contact_phone ? `, ${d.contact_phone}` : ''}</td>
                     <td className="num" data-label="Balance">{money(d.balance)}</td>
                     <td data-label="Status"><StatusBadge value={d.status} /></td>
                     <td className="table-actions" onClick={(e) => e.stopPropagation()}>
@@ -250,7 +250,7 @@ export default function DistributorsPage() {
       </div>
 
       {editing !== null && (
-        <Modal title={editing.id ? 'Edit Distributor' : 'Add Distributor'} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? 'Edit distributor' : 'Add distributor'} onClose={() => setEditing(null)}>
           <form onSubmit={handleSave}>
             <div className="field">
               <label>Name</label>
@@ -258,16 +258,16 @@ export default function DistributorsPage() {
             </div>
             <div className="field-row">
               <div className="field">
-                <label>Contact Name</label>
+                <label>Contact name</label>
                 <input value={form.contact_name} onChange={(e) => setForm({ ...form, contact_name: e.target.value })} />
               </div>
               <div className="field">
-                <label>Contact Phone</label>
+                <label>Contact phone</label>
                 <input value={form.contact_phone} onChange={(e) => setForm({ ...form, contact_phone: e.target.value })} />
               </div>
             </div>
             <div className="field">
-              <label>Contact Email</label>
+              <label>Contact email</label>
               <input type="email" value={form.contact_email} onChange={(e) => setForm({ ...form, contact_email: e.target.value })} />
             </div>
             <div className="field">
@@ -298,7 +298,7 @@ export default function DistributorsPage() {
               </div>
             </div>
             <button className="btn" type="submit" disabled={saving} style={{ width: '100%', justifyContent: 'center' }}>
-              {saving ? 'Saving…' : 'Save Distributor'}
+              {saving ? 'Saving…' : 'Save distributor'}
             </button>
           </form>
         </Modal>
