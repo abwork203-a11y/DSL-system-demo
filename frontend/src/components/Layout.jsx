@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   FileText,
@@ -19,20 +19,46 @@ import {
 import { useAuth } from '../context/AuthContext';
 import Footer from './Footer';
 import BackupReminder from './BackupReminder';
+import LogoMark from './LogoMark';
 import { APP_NAME } from '../config';
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/orders', label: 'Orders', icon: FileText },
-  { to: '/requests', label: 'Requests', icon: ClipboardCheck },
-  { to: '/distributors', label: 'Distributors', icon: Building2 },
-  { to: '/products', label: 'Products', icon: Package, adminOnly: true },
-  { to: '/manufacturers', label: 'Manufacturers', icon: Factory, adminOnly: true },
-  { to: '/ledger', label: 'Ledger', icon: BookOpen },
-  { to: '/reports', label: 'Reports', icon: BarChart3, adminOnly: true },
-  { to: '/users', label: 'Sales Reps', icon: Users, adminOnly: true },
-  { to: '/backup', label: 'Backup', icon: CloudUpload, adminOnly: true },
-  { to: '/account', label: 'Account Settings', icon: Settings },
+// Grouped so 11 flat links read as four short lists. A group disappears
+// when none of its items are visible to the current role (e.g. sales reps
+// never see Catalog or Admin).
+const NAV_GROUPS = [
+  {
+    label: null,
+    items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true }],
+  },
+  {
+    label: 'Sales',
+    items: [
+      { to: '/orders', label: 'Orders', icon: FileText },
+      { to: '/requests', label: 'Requests', icon: ClipboardCheck },
+      { to: '/distributors', label: 'Distributors', icon: Building2 },
+    ],
+  },
+  {
+    label: 'Catalog',
+    items: [
+      { to: '/products', label: 'Products', icon: Package, adminOnly: true },
+      { to: '/manufacturers', label: 'Manufacturers', icon: Factory, adminOnly: true },
+    ],
+  },
+  {
+    label: 'Finance',
+    items: [
+      { to: '/ledger', label: 'Ledger', icon: BookOpen },
+      { to: '/reports', label: 'Reports', icon: BarChart3, adminOnly: true },
+    ],
+  },
+  {
+    label: 'Admin',
+    items: [
+      { to: '/users', label: 'Sales Reps', icon: Users, adminOnly: true },
+      { to: '/backup', label: 'Backup', icon: CloudUpload, adminOnly: true },
+    ],
+  },
 ];
 
 export default function Layout() {
@@ -40,6 +66,7 @@ export default function Layout() {
   const navigate = useNavigate();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const roleLabel = user?.role === 'admin' ? 'Admin' : 'Sales Rep';
 
   // Live date and time
   const [currentDateTime, setCurrentDateTime] = useState(new Date());
@@ -75,35 +102,60 @@ export default function Layout() {
       {/* Sidebar */}
       <aside className={`sidebar${sidebarOpen ? ' sidebar-open' : ''}`}>
 
-        <div className="sidebar-brand">
-          {APP_NAME}
-          <span>.</span>
-        </div>
+        <Link to="/" className="sidebar-brand" onClick={closeSidebar}>
+          <LogoMark size={30} />
+          <span className="sidebar-brand-name">
+            {APP_NAME}
+            <span className="sidebar-brand-dot">.</span>
+          </span>
+        </Link>
 
         <nav className="sidebar-nav">
-          {NAV_ITEMS
-            .filter((item) => !item.adminOnly || isAdmin)
-            .map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                onClick={closeSidebar}
-                className={({ isActive }) =>
-                  `sidebar-link${isActive ? ' active' : ''}`
-                }
-              >
-                <Icon size={16} strokeWidth={2} />
-                {label}
-              </NavLink>
-            ))}
+          {NAV_GROUPS.map((group) => {
+            const items = group.items.filter((item) => !item.adminOnly || isAdmin);
+            if (items.length === 0) return null;
+
+            return (
+              <div className="sidebar-group" key={group.label || 'main'}>
+                {group.label && <div className="sidebar-group-label">{group.label}</div>}
+
+                {items.map(({ to, label, icon: Icon, end }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end}
+                    onClick={closeSidebar}
+                    className={({ isActive }) =>
+                      `sidebar-link${isActive ? ' active' : ''}`
+                    }
+                  >
+                    <span className="sidebar-icon">
+                      <Icon size={16} strokeWidth={2} />
+                    </span>
+                    {label}
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="sidebar-footer">
           <div className="sidebar-user">
             <strong>{user?.name}</strong>
-            {user?.role === 'admin' ? 'Admin' : 'Sales Rep'}
+            {roleLabel.toLowerCase() !== (user?.name || '').toLowerCase() && roleLabel}
           </div>
+
+          <NavLink
+            to="/account"
+            onClick={closeSidebar}
+            className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
+          >
+            <span className="sidebar-icon">
+              <Settings size={16} strokeWidth={2} />
+            </span>
+            Account Settings
+          </NavLink>
 
           <button
             className="sidebar-link"
@@ -114,7 +166,9 @@ export default function Layout() {
             }}
             onClick={handleLogout}
           >
-            <LogOut size={16} strokeWidth={2} />
+            <span className="sidebar-icon">
+              <LogOut size={16} strokeWidth={2} />
+            </span>
             Log out
           </button>
         </div>

@@ -1,0 +1,279 @@
+/* ═══════════════════════════════════════════════════════════════
+   LEDGERONE — BRAND LAYER
+   Import AFTER tokens.css and ui.css (see main.jsx).
+
+   One brand color (--blue, from the theme) is used only where the eye
+   should go: the primary button, the active nav tile, the logo mark and
+   the receivables hero. Status colors stay semantic.
+   ═══════════════════════════════════════════════════════════════ */
+
+
+/* ── Logo mark ─────────────────────────────────────────────── */
+
+.logo-mark { display: block; flex-shrink: 0; }
+.logo-mark-bg  { fill: var(--mark-bg, var(--blue)); }
+.logo-mark-bar { fill: var(--mark-fg, #fff); }
+
+
+/* ── Sidebar ───────────────────────────────────────────────── */
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px 20px;
+  color: #fff;
+  text-decoration: none;
+  font-size: 20px;
+}
+
+.sidebar-brand .sidebar-brand-name { color: #fff; }
+.sidebar-brand .sidebar-brand-dot  { color: var(--sidebar-active); }
+
+.sidebar-group + .sidebar-group { margin-top: 6px; }
+
+.sidebar-group-label {
+  padding: 12px 12px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sidebar-muted);
+  opacity: 0.75;
+}
+
+.sidebar-link {
+  padding: 5px 10px 5px 8px;
+}
+
+/* Nav icons sit in the logo's rounded-square tile; the active one is
+   filled like the logo itself. */
+.sidebar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  transition: background 0.12s;
+}
+
+.sidebar-link.active {
+  background: color-mix(in srgb, var(--sidebar-active) 18%, transparent);
+  border-left-color: transparent;
+}
+
+.sidebar-link.active .sidebar-icon {
+  background: var(--sidebar-active);
+  color: #fff;
+}
+
+.sidebar-link:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+.sidebar-footer .sidebar-link { margin-top: 2px; }
+
+
+/* ── Top bar: frosted, so content scrolls visibly beneath it ── */
+
+.topbar {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+
+
+/* ── Buttons: the brand color on the primary action ────────── */
+
+.btn:not(.btn-secondary):not(.btn-ghost):not(.btn-danger) {
+  background: var(--blue);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+
+/* ── Dashboard: receivables hero ───────────────────────────── */
+
+.dashboard-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px 24px;
+  margin-bottom: 14px;
+  padding: 28px 32px;
+  border-radius: var(--radius);
+  background: var(--blue);
+  color: #fff;
+
+  /* the faint logo mark behind the frosted panel */
+  --mark-bg: rgba(255, 255, 255, 0.10);
+  --mark-fg: rgba(255, 255, 255, 0.20);
+}
+
+.dashboard-hero-mark {
+  position: absolute;
+  right: -24px;
+  bottom: -56px;
+  width: 260px;
+  height: 260px;
+  pointer-events: none;
+}
+
+.dashboard-hero-main,
+.dashboard-hero-glass { position: relative; }
+
+.dashboard-hero-label {
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.dashboard-hero-value {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 8px;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 6vw, 56px);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-hero-currency {
+  font-family: var(--font-body);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+
+.dashboard-hero-glass {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  font-size: 13.5px;
+}
+
+.dashboard-hero-glass a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dashboard-hero-glass a:hover { text-decoration: underline; }
+.dashboard-hero-glass a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
+
+.dashboard-hero-skeleton {
+  height: 132px;
+  margin-bottom: 14px;
+  border-radius: var(--radius);
+}
+
+
+/* ── Dashboard: supporting stat cards ──────────────────────── */
+
+/* auto-fit (not fixed columns) so this stays correct without the
+   media queries in ui.css, which this rule would otherwise override */
+.dashboard-stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.dashboard-stat-grid .stat-label {
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+
+.dashboard-stat-grid .stat-value {
+  font-family: var(--font-body);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.stat-note {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.stat-delta { font-weight: 600; }
+.stat-delta-up   { color: color-mix(in srgb, var(--status-positive) 70%, #000); }
+.stat-delta-down { color: color-mix(in srgb, var(--status-negative) 85%, #000); }
+.stat-delta-flat { color: var(--ink-muted); }
+
+
+/* ── Dashboard: orders table + empty state ─────────────────── */
+
+.dashboard-order-number { white-space: nowrap; }
+
+/* empty state shows the logo shape, muted */
+.dashboard-empty-icon {
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  --mark-bg: var(--rule-strong);
+  --mark-fg: var(--surface);
+}
+
+
+/* ── Tables: order numbers never wrap ("ORD-" / "000017") ──── */
+
+td[data-label="Order #"],
+td[data-label="Order"] { white-space: nowrap; }
+
+
+/* ── Login: frosted card over the oversized logo mark ──────── */
+
+.auth-center { position: relative; overflow: hidden; }
+
+.auth-watermark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 440px;
+  height: 440px;
+  /* peeks out from behind the card's top-left */
+  transform: translate(-95%, -78%);
+  pointer-events: none;
+  --mark-bg: var(--blue);
+  --mark-fg: rgba(255, 255, 255, 0.85);
+}
+
+.auth-card {
+  position: relative;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-top-color: var(--blue);
+}
+
+.auth-logo { margin-bottom: 14px; }
+
+@media (max-width: 560px) {
+  .auth-watermark { width: 300px; height: 300px; transform: translate(-70%, -85%); }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart, Bar } from 'recharts';
+import { XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart, Bar } from 'recharts';
 import { Loader2, Calendar, Download, FileText, FileSpreadsheet } from 'lucide-react';
 import { reports, exportApi } from '../api/endpoints';
 import { apiErrorMessage, downloadFile } from '../api/client';
@@ -15,6 +15,31 @@ const DOWNLOADS = [
   { key: 'orders', label: 'Orders' },
   { key: 'distributors', label: 'Distributors' },
 ];
+
+// Axis labels: 10000 -> "10K" (tooltips keep the full figure).
+const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+const axisTick = (v) => compact.format(Number(v));
+
+// The endpoint only returns months that have sales, so a chart built straight
+// from it shows 3 points under a "Last 12 Months" title. Fill the gaps with 0
+// so the axis really is the last 12 months.
+function fillLast12Months(rows) {
+  const byKey = new Map();
+  rows.forEach((row) => {
+    const d = new Date(row.month);
+    byKey.set(`${d.getFullYear()}-${d.getMonth()}`, Number(row.total_sales));
+  });
+  const out = [];
+  const now = new Date();
+  for (let i = 11; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push({
+      month: d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }),
+      total_sales: byKey.get(`${d.getFullYear()}-${d.getMonth()}`) || 0,
+    });
+  }
+  return out;
+}
 
 function money(n) {
   return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -44,7 +69,7 @@ export default function ReportsPage() {
       reports.topProducts(8, m),
     ])
       .then(([m, d, r, p]) => {
-        setMonthly(m.data.map((row) => ({ ...row, month: new Date(row.month).toLocaleDateString(undefined, { month: 'short', year: '2-digit' }), total_sales: Number(row.total_sales) })));
+        setMonthly(fillLast12Months(m.data));
         setByDistributor(d.data.filter((row) => Number(row.total_sales) > 0).slice(0, 10));
         setByRep(r.data);
         setTopProducts(p.data);
@@ -99,16 +124,16 @@ export default function ReportsPage() {
       </div>
 
       <div className="card">
-        <h2 style={{ marginBottom: 16 }}>Monthly Sales — Last 12 Months</h2>
+        <h2 style={{ marginBottom: 16 }}>Monthly sales, last 12 months</h2>
         {loading ? <TableSkeleton columns={1} rows={6} /> : (
           <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={monthly} margin={{ left: -10 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E1D6" />
-              <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#656F63' }} />
-              <YAxis tick={{ fontSize: 12, fill: '#656F63' }} />
-              <Tooltip formatter={(v) => money(v)} contentStyle={{ fontSize: 13, borderRadius: 8, border: '1px solid #E2E1D6' }} />
-              <Line type="monotone" dataKey="total_sales" stroke="#2F5D50" strokeWidth={2} dot={{ r: 3 }} name="Sales" />
-            </LineChart>
+            <BarChart data={monthly} margin={{ left: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--rule)" vertical={false} />
+              <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'var(--ink-muted)' }} interval="preserveStartEnd" />
+              <YAxis width={44} tickFormatter={axisTick} tick={{ fontSize: 12, fill: 'var(--ink-muted)' }} />
+              <Tooltip cursor={{ fill: 'var(--surface-sunken)' }} formatter={(v) => money(v)} contentStyle={{ fontSize: 13, borderRadius: 8, border: '1px solid var(--rule)' }} />
+              <Bar dataKey="total_sales" fill="var(--blue)" radius={[4, 4, 0, 0]} maxBarSize={44} name="Sales" />
+            </BarChart>
           </ResponsiveContainer>
         )}
       </div>
@@ -118,11 +143,11 @@ export default function ReportsPage() {
         {loading ? <TableSkeleton columns={1} rows={5} /> : byDistributor.length === 0 ? <div className="empty-state">No sales data yet.</div> : (
           <ResponsiveContainer width="100%" height={Math.max(220, byDistributor.length * 34)}>
             <BarChart data={byDistributor} layout="vertical" margin={{ left: 40 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E1D6" horizontal={false} />
-              <XAxis type="number" tick={{ fontSize: 12, fill: '#656F63' }} />
-              <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 12, fill: '#1B211D' }} />
-              <Tooltip formatter={(v) => money(v)} contentStyle={{ fontSize: 13, borderRadius: 8, border: '1px solid #E2E1D6' }} />
-              <Bar dataKey="total_sales" fill="#2F5D50" radius={[0, 4, 4, 0]} name="Sales" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--rule)" horizontal={false} />
+              <XAxis type="number" tickFormatter={axisTick} tick={{ fontSize: 12, fill: 'var(--ink-muted)' }} />
+              <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 12, fill: 'var(--ink)' }} />
+              <Tooltip cursor={{ fill: 'var(--surface-sunken)' }} formatter={(v) => money(v)} contentStyle={{ fontSize: 13, borderRadius: 8, border: '1px solid var(--rule)' }} />
+              <Bar dataKey="total_sales" fill="var(--blue)" radius={[0, 4, 4, 0]} maxBarSize={22} name="Sales" />
             </BarChart>
           </ResponsiveContainer>
         )}

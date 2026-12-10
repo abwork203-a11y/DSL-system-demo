@@ -2,7 +2,6 @@ import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  FileText,
   Plus,
   Eye,
   Calendar,
@@ -16,9 +15,11 @@ import { useLiveOrderEvents } from '../context/SocketContext';
 
 import StatusBadge from '../components/StatusBadge';
 import Modal from '../components/Modal';
+import LogoMark from '../components/LogoMark';
 import MonthPicker from '../components/MonthPicker';
 import { currentMonthValue, monthLabel } from '../utils/months';
 import { StatSkeleton, TableSkeleton } from '../components/Skeleton';
+import { formatDate } from '../utils/format';
 
 
 function money(n) {
@@ -41,43 +42,35 @@ function moneyAmount(n) {
 }
 
 
-function formatDate(value) {
-  if (!value) return '—';
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return '—';
-  }
-
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
-
+// Returns { value, direction }. `value` is null when there is no previous
+// figure to compare against (a "0%" there would be misleading).
 function formatChange(current, previous) {
   const currentValue = Number(current) || 0;
   const previousValue = Number(previous) || 0;
 
   if (!previousValue) {
-    return { text: 'vs last month 0%', direction: 'flat' };
+    return { value: null, direction: 'flat' };
   }
 
-  const delta = ((currentValue - previousValue) / previousValue) * 100;
-  const rounded = Math.round(delta * 10) / 10;
+  const rounded = Math.round(((currentValue - previousValue) / previousValue) * 1000) / 10;
 
-  if (rounded > 0) {
-    return { text: `vs last month +${rounded}%`, direction: 'up' };
+  if (rounded > 0) return { value: `+${rounded}%`, direction: 'up' };
+  if (rounded < 0) return { value: `${rounded}%`, direction: 'down' };
+  return { value: '0%', direction: 'flat' };
+}
+
+
+function ChangeNote({ change, isCurrentMonth }) {
+  if (change.value === null) {
+    return <div className="stat-note">No earlier month to compare</div>;
   }
 
-  if (rounded < 0) {
-    return { text: `vs last month ${rounded}%`, direction: 'down' };
-  }
-
-  return { text: 'vs last month 0%', direction: 'flat' };
+  return (
+    <div className="stat-note">
+      <span className={`stat-delta stat-delta-${change.direction}`}>{change.value}</span>{' '}
+      {isCurrentMonth ? 'vs last month' : 'vs prior month'}
+    </div>
+  );
 }
 
 
@@ -171,7 +164,6 @@ export default function DashboardPage() {
 
         <div>
           <h1>Dashboard</h1>
-          <p>Here's what's happening across your distribution network.</p>
         </div>
 
         <div className="page-header-actions">
@@ -206,50 +198,68 @@ export default function DashboardPage() {
 
       {loading ? (
 
-        <StatSkeleton count={5} />
+        <>
+          <div className="dashboard-hero-skeleton skeleton" />
+          <StatSkeleton count={3} />
+        </>
 
       ) : (
 
-        <div className="stat-grid dashboard-stat-grid">
+        <>
+          {/* The number this page exists for: what distributors owe. */}
+          <section className="dashboard-hero" aria-label="Outstanding receivables">
 
-          <div className="stat-card">
-            <div className="stat-label">{isCurrentMonth ? "This Month's Sales" : `Sales — ${periodShort}`}</div>
-            <div className="stat-value">
-              <span className="stat-currency">PKR</span>
-              <span>{moneyAmount(summary?.currentMonth?.totalSales)}</span>
-            </div>
-          </div>
+            <LogoMark size={260} className="dashboard-hero-mark" />
 
-          <div className="stat-card">
-            <div className="stat-label">{isCurrentMonth ? 'Orders This Month' : `Orders — ${periodShort}`}</div>
-            <div className="stat-value">
-              {summary?.currentMonth?.orderCount ?? 0}
+            <div className="dashboard-hero-main">
+              <div className="dashboard-hero-label">Outstanding receivables</div>
+              <div className="dashboard-hero-value">
+                <span className="dashboard-hero-currency">PKR</span>
+                <span>{moneyAmount(summary?.totalOutstanding)}</span>
+              </div>
             </div>
-          </div>
 
-          <div className="stat-card">
-            <div className="stat-label">Outstanding Receivables</div>
-            <div className="stat-value">
-              <span className="stat-currency">PKR</span>
-              <span>{moneyAmount(summary?.totalOutstanding)}</span>
+            <div className="dashboard-hero-glass">
+              <span>
+                {activeDistributors} active {activeDistributors === 1 ? 'distributor' : 'distributors'}
+              </span>
+              <Link to="/ledger">
+                Open ledger
+                <ArrowRight size={14} />
+              </Link>
             </div>
-          </div>
 
-          <div className="stat-card">
-            <div className="stat-label">Active Distributors</div>
-            <div className="stat-value violet">
-              {activeDistributors}
-            </div>
-          </div>
+          </section>
+
+          <div className="stat-grid dashboard-stat-grid">
 
             <div className="stat-card">
-            <div className="stat-label">Pending / Current Orders</div>
-            <div className="stat-value">
-              {pendingCount} / {currentCount}
+              <div className="stat-label">{isCurrentMonth ? 'Sales this month' : `Sales in ${periodShort}`}</div>
+              <div className="stat-value">
+                <span className="stat-currency">PKR</span>
+                <span>{moneyAmount(summary?.currentMonth?.totalSales)}</span>
+              </div>
+              <ChangeNote change={salesChange} isCurrentMonth={isCurrentMonth} />
             </div>
-          </div>
 
-        </div>
+            <div className="stat-card">
+              <div className="stat-label">{isCurrentMonth ? 'Orders this month' : `Orders in ${periodShort}`}</div>
+              <div className="stat-value">
+                {summary?.currentMonth?.orderCount ?? 0}
+              </div>
+              <ChangeNote change={ordersChange} isCurrentMonth={isCurrentMonth} />
+            </div>
+
+            <div className="stat-card">
+              <div className="stat-label">Pending orders</div>
+              <div className="stat-value">
+                {pendingCount}
+              </div>
+              <div className="stat-note">{currentCount} current</div>
+            </div>
+
+          </div>
+        </>
 
       )}
 
@@ -299,13 +309,13 @@ export default function DashboardPage() {
                       <div className="dashboard-empty">
 
                         <div className="dashboard-empty-icon">
-                          <FileText size={21} strokeWidth={1.7} />
+                          <LogoMark size={48} />
                         </div>
 
                         <strong>No orders yet.</strong>
 
                         <span>
-                          Create your first order to get started.
+                          Orders you create will show up here.
                         </span>
 
                       </div>
@@ -361,10 +371,10 @@ export default function DashboardPage() {
             {recentOrders.length === 0 ? (
               <div className="dashboard-empty">
                 <div className="dashboard-empty-icon">
-                  <FileText size={21} strokeWidth={1.7} />
+                  <LogoMark size={48} />
                 </div>
                 <strong>No orders yet.</strong>
-                <span>Create your first order to get started.</span>
+                <span>Orders you create will show up here.</span>
               </div>
             ) : (
               recentOrders.map((order) => (

@@ -10,15 +10,10 @@ import StatusBadge from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import DownloadFormatModal from '../components/DownloadFormatModal';
 import { TableSkeleton } from '../components/Skeleton';
+import { formatDate, formatDateTime } from '../utils/format';
 
 function money(n) {
   return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function formatDateTime(iso) {
-  return new Date(iso).toLocaleString(undefined, {
-    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
-  });
 }
 
 // Turns a raw audit_log row into a plain-English line — mirrors the same
@@ -239,7 +234,7 @@ export default function OrderDetailPage() {
           </div>
           <p>
             <Link to={`/ledger?distributor_id=${order.distributor_id}`} className="link-btn">{order.distributor_name}</Link>
-            {' · '}{new Date(order.order_date).toLocaleDateString()}
+            {' · '}{formatDate(order.order_date)}
             {' · '}<span style={{ textTransform: 'capitalize' }}>{order.payment_term}</span>
             {order.created_by_name ? ` · created by ${order.created_by_name}` : ''}
           </p>
@@ -280,7 +275,7 @@ export default function OrderDetailPage() {
                     <CalendarDays size={18} />
                     <div>
                       <div className="stat-label">Order Date</div>
-                      <div>{new Date(order.order_date).toLocaleDateString()}</div>
+                      <div>{formatDate(order.order_date)}</div>
                     </div>
                   </div>
                   <div className="info-strip-item">

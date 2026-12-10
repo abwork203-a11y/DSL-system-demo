@@ -10,6 +10,7 @@ import StatusBadge from '../components/StatusBadge';
 import Pagination from '../components/Pagination';
 import FilterToolbar from '../components/FilterToolbar';
 import { TableSkeleton } from '../components/Skeleton';
+import { formatDate } from '../utils/format';
 import { listDrafts, deleteDraft, formatRelativeTime, ORDER_STEPS } from '../utils/orderDrafts';
 import { fetchAllPages } from '../utils/fetchAllPages';
 
@@ -248,7 +249,7 @@ export default function OrdersPage() {
   <div className="pill-card-sub">{o.distributor_name}</div>
   <div className="pill-card-meta">
     <CalendarDays size={12} style={{ verticalAlign: -2, marginRight: 4 }} />
-    {new Date(o.order_date).toLocaleDateString()}
+    {formatDate(o.order_date)}
   </div>
 </div>
 <div className="pill-card-divider" />
@@ -293,7 +294,7 @@ export default function OrdersPage() {
                     <tr key={o.id} data-status={o.order_status}>
                       <td data-label="Order #"><Link to={`/orders/${o.id}`} className="link-btn">{o.order_number}</Link></td>
                       <td data-label="Distributor">{o.distributor_name}</td>
-                      <td data-label="Date">{new Date(o.order_date).toLocaleDateString()}</td>
+                      <td data-label="Date">{formatDate(o.order_date)}</td>
                       <td className="num" data-label="Total">{money(o.total)}</td>
                       <td data-label="Term" style={{ textTransform: 'capitalize' }}>{o.payment_term}</td>
                       <td data-label="Payment"><StatusBadge value={o.payment_status} /></td>

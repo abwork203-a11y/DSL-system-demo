@@ -25,6 +25,7 @@ import { useToast } from '../context/ToastContext';
 import StatusBadge from '../components/StatusBadge';
 import Pagination from '../components/Pagination';
 import { TableSkeleton } from '../components/Skeleton';
+import { formatDate } from '../utils/format';
 
 const PAGE_SIZE = 50;
 
@@ -838,7 +839,7 @@ export default function LedgerPage() {
                       size={12}
                       style={{ verticalAlign: -2, marginRight: 4 }}
                     />
-                    {new Date(e.entry_date).toLocaleDateString()}
+                    {formatDate(e.entry_date)}
                     {e.payment_term && (
                       <span className="capitalize"> · {e.payment_term}</span>
                     )}
@@ -954,9 +955,7 @@ export default function LedgerPage() {
                     )}
 
                     <td data-label="Date">
-                      {new Date(
-                        e.entry_date
-                      ).toLocaleDateString()}
+                      {formatDate(e.entry_date)}
                     </td>
 
                     <td data-label="Order">

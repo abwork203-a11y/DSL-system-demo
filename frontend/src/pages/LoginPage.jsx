@@ -5,6 +5,7 @@ import { apiErrorMessage } from '../api/client';
 import { APP_NAME } from '../config';
 import Footer from '../components/Footer';
 import PasswordInput from '../components/PasswordInput';
+import LogoMark from '../components/LogoMark';
 
 export default function LoginPage() {
   const { login, completeMfaLogin } = useAuth();
@@ -54,8 +55,11 @@ export default function LoginPage() {
   return (
     <div className="auth-shell">
       <div className="auth-center">
+        {/* Oversized logo mark behind the frosted card */}
+        <LogoMark size={440} className="auth-watermark" />
         <div className="auth-card">
           <div style={{ marginBottom: 22 }}>
+            <LogoMark size={40} className="auth-logo" />
             <h1>{APP_NAME}<span style={{ color: 'var(--accent)' }}>.</span></h1>
             <p style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>
               {mfaToken ? 'Two-factor verification' : 'Distribution Sales & Ledger Management'}

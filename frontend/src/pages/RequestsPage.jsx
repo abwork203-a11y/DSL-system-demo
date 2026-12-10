@@ -7,6 +7,7 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useLiveOrderEvents } from '../context/SocketContext';
 import { fetchAllPages } from '../utils/fetchAllPages';
+import { formatDateTime } from '../utils/format';
 import Modal from '../components/Modal';
 import StatusBadge from '../components/StatusBadge';
 import Pagination from '../components/Pagination';
@@ -20,7 +21,7 @@ const TYPE_LABELS = {
 };
 
 const money = (n) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const fmtDate = (iso) => formatDateTime(iso);
 
 // Admin sees the whole approval inbox; a sales rep sees their own requests.
 // Same page, same table — the available actions differ by role.
