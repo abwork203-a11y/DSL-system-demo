@@ -389,7 +389,7 @@ body { font-variant-numeric: tabular-nums; }
   background: none;
   border: 0;
   border-left: 2px solid transparent;
-  font: inherit;
+  font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
@@ -397,3 +397,26 @@ body { font-variant-numeric: tabular-nums; }
 /* Dates stay on one line */
 td[data-label="Date"],
 .dashboard-orders-table td:nth-child(3) { white-space: nowrap; }
+
+
+/* Status colours dark enough to read on their pale tints
+   (the originals were around 2:1 contrast) */
+.badge-green { color: #15803D; }
+.badge-amber { color: #B45309; }
+.badge-red   { color: #B91C1C; }
+
+.pill-card-row-status[data-status="completed"],
+.pill-card-row-status[data-status="paid"],
+.pill-card-row-status[data-status="active"] { color: #15803D; }
+
+.pill-card-row-status[data-status="cancelled"],
+.pill-card-row-status[data-status="inactive"] { color: #B91C1C; }
+
+.pill-card-row-status[data-status="pending"],
+.pill-card-row-status[data-status="unpaid"],
+.pill-card-row-status[data-status="current"] { color: #B45309; }
+
+/* Delete / destructive buttons: a solid red, not the washed-out tint.
+   (The old hover colour referenced a variable that doesn't exist.) */
+.btn-danger { background: #DC2626; color: #fff; }
+.btn-danger:hover { background: #B91C1C; }

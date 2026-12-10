@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Building2, CalendarDays, CreditCard, Wallet } from 'lucide-react';
+import { ArrowLeft, Building2, CalendarDays, CircleDot, CreditCard } from 'lucide-react';
 import { orders as ordersApi, exportApi } from '../api/endpoints';
 import { apiErrorMessage, downloadFile } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -46,7 +46,7 @@ function ActivityList({ entries }) {
           <span className="activity-item-dot" />
           <div className="activity-item-text">
             <strong>{describeActivity(entry)}</strong>
-            <span>{formatDateTime(entry.created_at)}{entry.user_name ? ` · by ${entry.user_name}` : ''}</span>
+            <span>{entry.user_name ? `${entry.user_name}, ` : ''}{formatDateTime(entry.created_at)}</span>
           </div>
         </div>
       ))}
@@ -235,8 +235,7 @@ export default function OrderDetailPage() {
           <p>
             <Link to={`/ledger?distributor_id=${order.distributor_id}`} className="link-btn">{order.distributor_name}</Link>
             {', '}{formatDate(order.order_date)}
-            {', '}<span style={{ textTransform: 'capitalize' }}>{order.payment_term}</span>
-            {order.created_by_name ? ` · created by ${order.created_by_name}` : ''}
+            {order.created_by_name ? `, created by ${order.created_by_name}` : ''}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -286,7 +285,7 @@ export default function OrderDetailPage() {
                     </div>
                   </div>
                   <div className="info-strip-item">
-                    <Wallet size={18} />
+                    <CircleDot size={18} />
                     <div>
                       <div className="stat-label">Order status</div>
                       {isAdmin ? (
@@ -373,7 +372,7 @@ export default function OrderDetailPage() {
                 style={{ marginTop: 14, width: '100%', justifyContent: 'center' }}
                 onClick={() => { setPayAmount(String(balanceRemaining)); setPayOpen(true); }}
               >
-                Record Payment
+                Record payment
               </button>
             )}
           </div>
