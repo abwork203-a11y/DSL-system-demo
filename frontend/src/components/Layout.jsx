@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
+import { zonesApi } from '../api/endpoints';
 import Footer from './Footer';
 import BackupReminder from './BackupReminder';
 import LogoMark from './LogoMark';
@@ -81,7 +82,17 @@ export default function Layout() {
 
   // Zones come back on the signed-in user as [{ id, name }]. Only reps are
   // limited by zone; admins see everything, so they get no zone line.
-  const zoneNames = Array.isArray(user?.zones) ? user.zones.map((z) => z.name) : null;
+  // If the signed-in user has no zone list, ask the zones API, which returns
+  // only a rep's own zones.
+  const [repZones, setRepZones] = useState(null);
+  const userHasZones = Array.isArray(user?.zones);
+
+  useEffect(() => {
+    if (!user || isAdmin || userHasZones) return;
+    zonesApi.list().then((res) => setRepZones(res.data.map((z) => z.name))).catch(() => {});
+  }, [user, isAdmin, userHasZones]);
+
+  const zoneNames = userHasZones ? user.zones.map((z) => z.name) : repZones;
 
   const handleLogout = async () => {
     await logout();

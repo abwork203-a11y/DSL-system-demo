@@ -42,11 +42,12 @@ export default function DistributorsPage() {
   // so .filter(Boolean) below drops it cleanly when there is no zone.
   const zoneName = (d) => zones.find((z) => z.id === d.zone_id)?.name || '';
 
-  // Admins can use any zone. A sales rep can only pick from the zones assigned
-  // to them. If the signed-in user carries no zone list, a rep gets no choices
-  // (fail closed) rather than every zone.
+  // The zones API already returns only a rep's own zones. If the signed-in
+  // user also carries a zone list, filter by it as a second check.
   const assignedZoneIds = new Set((user?.zones || []).map((z) => z.id));
-  const selectableZones = isAdmin ? zones : zones.filter((z) => assignedZoneIds.has(z.id));
+  const selectableZones = isAdmin || !Array.isArray(user?.zones)
+    ? zones
+    : zones.filter((z) => assignedZoneIds.has(z.id));
   const noZoneAvailable = !isAdmin && selectableZones.length === 0;
 
   const load = useCallback(async () => {
