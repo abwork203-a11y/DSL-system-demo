@@ -3,6 +3,7 @@ const { createRequest, normalizeDistributorPayload } = require('../services/requ
 const { ApiError } = require('../utils/ApiError');
 const { recordAudit } = require('../utils/audit');
 const { parsePagination, paginatedResponse } = require('../utils/pagination');
+const { getUserZoneIds, assertZoneAllowed } = require('../utils/zoneAccess');
 
 const list = asyncHandler(async (req, res) => {
   const { search, status, zone_id } = req.query;
@@ -23,6 +24,14 @@ const list = asyncHandler(async (req, res) => {
     clauses.push(`zone_id = $${params.length}`);
   }
 
+  // Reps only see distributors in their own zones. The database enforces this
+  // too (RLS) when connected as a non-superuser role; this keeps it true even
+  // when it isn't.
+  if (req.user.role !== 'admin') {
+    params.push(await getUserZoneIds(req.db, req.user.id));
+    clauses.push(`zone_id = ANY($${params.length}::int[])`);
+  }
+
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
 
   const countResult = await req.db.query(`SELECT COUNT(*) FROM distributors ${where}`, params);
@@ -38,6 +47,12 @@ const list = asyncHandler(async (req, res) => {
 const getOne = asyncHandler(async (req, res) => {
   const result = await req.db.query('SELECT * FROM distributors WHERE id = $1', [req.params.id]);
   if (result.rows.length === 0) throw new ApiError(404, 'Distributor not found.');
+
+  if (req.user.role !== 'admin') {
+    const allowed = await getUserZoneIds(req.db, req.user.id);
+    if (!allowed.includes(Number(result.rows[0].zone_id))) throw new ApiError(404, 'Distributor not found.');
+  }
+
   req.respond(200, result.rows[0]);
 });
 
@@ -48,6 +63,7 @@ const create = asyncHandler(async (req, res) => {
   // Sales reps don't add distributors directly: it becomes a pending request an
   // admin must approve. Nothing is created until then.
   if (req.user.role !== 'admin') {
+    await assertZoneAllowed(req.db, req.user, zone_id);
     const payload = await normalizeDistributorPayload(req.db, req.user, req.body);
     const request = await createRequest(req.db, {
       type: 'distributor_create',
@@ -107,6 +123,18 @@ const update = asyncHandler(async (req, res) => {
   const existing = await req.db.query('SELECT * FROM distributors WHERE id = $1', [id]);
   if (existing.rows.length === 0) throw new ApiError(404, 'Distributor not found.');
 
+  // A rep can only edit distributors in their own zones, and can only move one
+  // into another of their own zones (never clear the zone or use someone else's).
+  if (req.user.role !== 'admin') {
+    const allowed = await getUserZoneIds(req.db, req.user.id);
+    if (!allowed.includes(Number(existing.rows[0].zone_id))) {
+      throw new ApiError(404, 'Distributor not found.');
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'zone_id')) {
+      await assertZoneAllowed(req.db, req.user, zone_id);
+    }
+  }
+
   const result = await req.db.query(
   `UPDATE distributors SET
      name = COALESCE($1, name),
@@ -143,6 +171,7 @@ const update = asyncHandler(async (req, res) => {
 });
 
 const remove = asyncHandler(async (req, res) => {
+  if (req.user.role !== 'admin') throw new ApiError(403, 'Only admins can delete distributors.');
   const { id } = req.params;
   const existing = await req.db.query('SELECT * FROM distributors WHERE id = $1', [id]);
   if (existing.rows.length === 0) throw new ApiError(404, 'Distributor not found.');

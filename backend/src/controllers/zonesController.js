@@ -2,17 +2,25 @@ const { asyncHandler } = require('../utils/asyncHandler');
 const { ApiError } = require('../utils/ApiError');
 const { recordAudit } = require('../utils/audit');
 
-// Every authenticated role can read the zone list (see zonesRoutes.js) —
-// it's a lookup table, not something scoped by who's asking. A rep still
-// needs to see the full canonical list to correctly assign a zone when
-// creating a distributor, even though RLS's WITH CHECK on distributors will
-// only actually let that INSERT succeed for zones they themselves cover.
-// (That does mean a rep could pick a zone outside their own coverage and
-// have the save fail — a UX rough edge worth revisiting by filtering this
-// list client-side to the rep's own zones later; not a security concern
-// either way, since RLS is the actual enforcement, not this list.)
+// Every authenticated role can read this (see zonesRoutes.js), but the result
+// depends on who is asking: admins get every zone, a sales rep gets only the
+// zones assigned to them. That keeps the "choose a zone" dropdown honest.
+// (The distributor routes also check the zone on the server, so this list is
+// a convenience for the UI, not the only protection.)
 const list = asyncHandler(async (req, res) => {
-  const result = await req.db.query('SELECT id, name FROM zones ORDER BY name');
+  if (req.user.role === 'admin') {
+    const result = await req.db.query('SELECT id, name FROM zones ORDER BY name');
+    return req.respond(200, result.rows);
+  }
+
+  const result = await req.db.query(
+    `SELECT z.id, z.name
+       FROM zones z
+       JOIN user_zones uz ON uz.zone_id = z.id
+      WHERE uz.user_id = $1
+      ORDER BY z.name`,
+    [req.user.id]
+  );
   req.respond(200, result.rows);
 });
 
