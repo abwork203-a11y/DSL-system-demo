@@ -20,7 +20,7 @@ function money(n) {
 }
 
 export default function DistributorsPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const [rows, setRows] = useState([]);
@@ -41,6 +41,13 @@ export default function DistributorsPage() {
   // Look up a distributor's zone name from its zone_id. Returns '' (not a dash)
   // so .filter(Boolean) below drops it cleanly when there is no zone.
   const zoneName = (d) => zones.find((z) => z.id === d.zone_id)?.name || '';
+
+  // Admins can use any zone. A sales rep can only pick from the zones assigned
+  // to them. If the signed-in user carries no zone list, a rep gets no choices
+  // (fail closed) rather than every zone.
+  const assignedZoneIds = new Set((user?.zones || []).map((z) => z.id));
+  const selectableZones = isAdmin ? zones : zones.filter((z) => assignedZoneIds.has(z.id));
+  const noZoneAvailable = !isAdmin && selectableZones.length === 0;
 
   const load = useCallback(async () => {
     try {
@@ -72,11 +79,20 @@ export default function DistributorsPage() {
     ? 'No distributors to show. You only see distributors in your assigned zones. Ask an admin to assign you a zone.'
     : 'No distributors found.';
 
-  const openNew = () => { setForm(EMPTY_FORM); setEditing({}); };
+  // A rep with exactly one zone gets it pre-selected.
+  const openNew = () => {
+    const onlyZone = !isAdmin && selectableZones.length === 1 ? selectableZones[0].id : '';
+    setForm({ ...EMPTY_FORM, zone_id: onlyZone });
+    setEditing({});
+  };
   const openEdit = (d) => { setForm({ ...EMPTY_FORM, ...d, zone_id: d.zone_id ?? '' }); setEditing(d); };
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!isAdmin && !selectableZones.some((z) => z.id === Number(form.zone_id))) {
+      toast.error('Choose one of your assigned zones.');
+      return;
+    }
     setSaving(true);
     // The backend wants zone_id as a number, or left out entirely.
     // An empty dropdown gives '' so we drop the key. The old text "zone" is no longer used.
@@ -277,10 +293,20 @@ export default function DistributorsPage() {
             <div className="field-row">
               <div className="field">
                 <label>Zone</label>
-                <select value={form.zone_id ?? ''} onChange={(e) => setForm({ ...form, zone_id: e.target.value })}>
-                  <option value="">— None —</option>
-                  {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+                <select
+                  value={form.zone_id ?? ''}
+                  onChange={(e) => setForm({ ...form, zone_id: e.target.value })}
+                  required={!isAdmin}
+                  disabled={noZoneAvailable}
+                >
+                  {isAdmin ? <option value="">No zone</option> : <option value="" disabled>Select a zone</option>}
+                  {selectableZones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
                 </select>
+                {noZoneAvailable && (
+                  <p style={{ color: 'var(--ink-muted)', fontSize: 12.5, marginTop: 6 }}>
+                    You have no zone assigned. Ask an admin to assign one before adding distributors.
+                  </p>
+                )}
               </div>
               <div className="field">
                 <label>Region</label>
@@ -297,7 +323,7 @@ export default function DistributorsPage() {
                 <input value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} />
               </div>
             </div>
-            <button className="btn" type="submit" disabled={saving} style={{ width: '100%', justifyContent: 'center' }}>
+            <button className="btn" type="submit" disabled={saving || noZoneAvailable} style={{ width: '100%', justifyContent: 'center' }}>
               {saving ? 'Saving…' : 'Save distributor'}
             </button>
           </form>
