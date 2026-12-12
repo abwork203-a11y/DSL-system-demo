@@ -33,7 +33,7 @@ export default function RequestsPage() {
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
 
   const [productsList, setProductsList] = useState([]);
@@ -199,11 +199,11 @@ export default function RequestsPage() {
         </div>
         <div className="page-header-actions">
           <select className="form-control" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status">
+            <option value="">All</option>
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
             <option value="cancelled">Cancelled</option>
-            <option value="">All</option>
           </select>
           {!isAdmin && (
             <button className="btn" onClick={() => setCreating(true)}>
