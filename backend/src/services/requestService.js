@@ -84,10 +84,10 @@ async function normalizePayload(db, type, payload) {
   throw new ApiError(400, `Unsupported request type: ${type}`);
 }
 
-// Inserts a pending request. For a rep, RLS (requests_insert) additionally
-// guarantees requested_by is themselves and the distributor is in their zones;
-// the explicit distributor lookup here just turns "not visible to you" into a
-// clean 404 instead of an RLS violation.
+// Inserts a pending request. A rep can only file a request against a
+// distributor in one of their own zones. RLS (requests_insert) enforces that
+// too, but only when the app connects as a non-superuser role, so the lookup
+// below checks it explicitly and answers "not visible to you" with a 404.
 async function createRequest(db, { type, requestedBy, distributorId, payload, reason = null }) {
   if (!REQUEST_TYPES.includes(type)) {
     throw new ApiError(400, `Invalid request type: ${type}`);
@@ -96,7 +96,16 @@ async function createRequest(db, { type, requestedBy, distributorId, payload, re
   if (type === 'distributor_create') {
     distributorId = null; // the distributor doesn't exist until an admin approves
   } else {
-    const distributor = await db.query('SELECT id FROM distributors WHERE id = $1', [distributorId]);
+    const distributor = await db.query(
+      `SELECT d.id
+         FROM distributors d
+        WHERE d.id = $1
+          AND (
+            EXISTS (SELECT 1 FROM users u WHERE u.id = $2 AND u.role = 'admin')
+            OR d.zone_id IN (SELECT zone_id FROM user_zones WHERE user_id = $2)
+          )`,
+      [distributorId, requestedBy]
+    );
     if (distributor.rows.length === 0) {
       throw new ApiError(404, `Distributor ${distributorId} not found.`);
     }
@@ -121,11 +130,40 @@ async function createRequest(db, { type, requestedBy, distributorId, payload, re
   return request;
 }
 
+// A rep's zones can change between submitting a request and an admin approving
+// it. Before applying anything, confirm the rep who asked still covers the
+// zone involved (the new distributor's zone, or the existing distributor's).
+// If not, the approval is refused and the request stays pending; the admin
+// can reject it, or restore the zone and ask the rep to resubmit.
+async function assertRequesterStillInZone(db, request) {
+  const requester = await db.query('SELECT role FROM users WHERE id = $1', [request.requested_by]);
+  if (requester.rows.length === 0 || requester.rows[0].role === 'admin') return;
+
+  let zoneId;
+  if (request.type === 'distributor_create') {
+    zoneId = request.payload.zone_id;
+  } else {
+    const distributor = await db.query('SELECT zone_id FROM distributors WHERE id = $1', [request.distributor_id]);
+    zoneId = distributor.rows[0] ? distributor.rows[0].zone_id : null;
+  }
+  if (zoneId === null || zoneId === undefined) return;
+
+  const allowed = await db.query(
+    'SELECT 1 FROM user_zones WHERE user_id = $1 AND zone_id = $2',
+    [request.requested_by, zoneId]
+  );
+  if (allowed.rows.length === 0) {
+    throw new ApiError(409, 'The rep who submitted this request is no longer assigned to this zone. Reject it, or restore the zone and ask them to resubmit.');
+  }
+}
+
 // Carries out the real-world effect of an approved request. Runs inside the
 // approve transaction: if anything here throws, the whole approval (including
 // the status change) rolls back and the request stays pending.
 // Returns { resultId, order? } — resultId is stored on the request.
 async function applyRequest(db, request, approverId) {
+  await assertRequesterStillInZone(db, request);
+
   const p = request.payload;
 
   if (request.type === 'order') {
