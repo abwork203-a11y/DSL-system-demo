@@ -1,5 +1,29 @@
 const { pool } = require('../config/db');
 
+// Row-level security only applies to roles that don't bypass it, and Supabase's
+// `postgres` login does bypass it. So when RLS_RUNTIME_ROLE is set (use
+// app_runtime), every request's transaction switches to that role with
+// SET LOCAL, which ends by itself at COMMIT/ROLLBACK, so pooled connections
+// go back to the pool as plain `postgres`. Leave the variable unset to turn the
+// switch off, which is also how to roll back from the Render dashboard
+// without a deploy.
+const RUNTIME_ROLE = process.env.RLS_RUNTIME_ROLE || '';
+if (RUNTIME_ROLE && !/^[a-z_][a-z0-9_]*$/.test(RUNTIME_ROLE)) {
+  throw new Error('RLS_RUNTIME_ROLE must be a plain lowercase role name, e.g. app_runtime.');
+}
+// eslint-disable-next-line no-console
+console.log(`RLS runtime role: ${RUNTIME_ROLE || '(not set, using the connection role)'}`);
+
+// Run right after BEGIN: switch role (if configured), then tell the policies who is asking.
+async function applyRlsContext(client, user) {
+  if (RUNTIME_ROLE) await client.query(`SET LOCAL ROLE ${RUNTIME_ROLE}`);
+  await client.query(
+    `SELECT set_config('app.user_id', $1, true),
+            set_config('app.role', $2, true)`,
+    [String(user.id), user.role]
+  );
+}
+
 /**
  * Wraps a route handler so its queries run inside one Postgres transaction
  * with `app.user_id` / `app.role` set via SET LOCAL — the session variables
@@ -118,11 +142,7 @@ function withRls(handler) {
 
     try {
       await client.query('BEGIN');
-      await client.query(
-        `SELECT set_config('app.user_id', $1, true),
-                set_config('app.role', $2, true)`,
-        [String(req.user.id), req.user.role]
-      );
+      await applyRlsContext(client, req.user);
 
       // `finish` stands in for `next` here — see comment above for why.
       await handler(req, res, finish);
@@ -185,11 +205,7 @@ function withRlsReadOnly(handler) {
     let failure = null;
     try {
       await client.query('BEGIN');
-      await client.query(
-        `SELECT set_config('app.user_id', $1, true),
-                set_config('app.role', $2, true)`,
-        [String(req.user.id), req.user.role]
-      );
+      await applyRlsContext(client, req.user);
       await handler(req, res, handlerNext);
       failure = handlerError;
     } catch (err) {
