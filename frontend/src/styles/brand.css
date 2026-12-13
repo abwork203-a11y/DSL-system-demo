@@ -495,3 +495,23 @@ td[data-label="Date"],
   background: #DC2626;
   border: 2px solid var(--surface);
 }
+
+
+/* ── Sidebar height on phones ──────────────────────────────────
+   100vh is the height with the browser's address bar hidden, so on a phone
+   the bottom of the sidebar (Account settings, Log out) sat behind the
+   browser's own toolbar. 100dvh follows the visible area instead. */
+
+.sidebar {
+  height: 100vh;   /* fallback for browsers without dvh */
+  height: 100dvh;
+}
+
+@media (max-width: 768px) {
+  .sidebar { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+
+  /* a little tighter so more of the menu fits without scrolling */
+  .sidebar-brand { padding-bottom: 14px; }
+  .sidebar-group + .sidebar-group { margin-top: 2px; }
+  .sidebar-group-label { padding-top: 8px; }
+}
