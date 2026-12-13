@@ -21,6 +21,7 @@ import { zonesApi } from '../api/endpoints';
 import Footer from './Footer';
 import BackupReminder from './BackupReminder';
 import LogoMark from './LogoMark';
+import useRequestsBadge from '../hooks/useRequestsBadge';
 import { APP_NAME } from '../config';
 
 // Grouped so 11 flat links read as four short lists. A group disappears
@@ -67,6 +68,7 @@ export default function Layout() {
   const navigate = useNavigate();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const requestsBadge = useRequestsBadge();
   const roleLabel = user?.role === 'admin' ? 'Admin' : 'Sales rep';
 
   // Live date and time
@@ -148,6 +150,12 @@ export default function Layout() {
                       <Icon size={16} strokeWidth={2} />
                     </span>
                     {label}
+                    {to === '/requests' && requestsBadge > 0 && (
+                      <span className="nav-badge" title={`${requestsBadge} new`}>
+                        {requestsBadge > 9 ? '9+' : requestsBadge}
+                        <span className="sr-only"> new</span>
+                      </span>
+                    )}
                   </NavLink>
                 ))}
               </div>
@@ -200,6 +208,7 @@ export default function Layout() {
             aria-label="Toggle menu"
           >
             <Menu size={22} strokeWidth={2} />
+            {requestsBadge > 0 && <span className="hamburger-dot" aria-hidden="true" />}
           </button>
 
           <div className="topbar-date-time">
