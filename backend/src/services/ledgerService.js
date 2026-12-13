@@ -1,5 +1,6 @@
 const { ApiError } = require('../utils/ApiError');
 const { recordAudit } = require('../utils/audit');
+const { netUnitPrice } = require('../utils/lineDiscount');
 
 /**
  * Posts a single ledger entry for a distributor and keeps distributors.balance
@@ -51,7 +52,9 @@ async function postLedgerEntry(client, { distributorId, orderId = null, type, am
  * order was paid at creation time, the offsetting credit) as a single
  * transaction. Caller is responsible for BEGIN/COMMIT/ROLLBACK.
  *
- * items: [{ product_id, quantity }]
+ * items: [{ product_id, quantity, price_override_id?, line_discount_type?, line_discount_value? }]
+ * A line discount (per unit, fixed amount or percent) comes off the unit price
+ * before it is stored, so price_at_time_of_order is what the distributor pays.
  */
 async function createOrderWithLedger(client, {
   distributorId,
@@ -134,14 +137,21 @@ async function createOrderWithLedger(client, {
       unitPrice = override.price;
     }
 
-    const lineTotal = Number(unitPrice) * Number(item.quantity);
+    // Optional per-line discount, applied to the unit price (catalog or approved special price).
+    const listPrice = Number(unitPrice);
+    const line = netUnitPrice(listPrice, item.line_discount_type, item.line_discount_value, `product ${item.product_id}`);
+
+    const lineTotal = line.net * Number(item.quantity);
     subtotal += lineTotal;
     return {
       product_id: product.id,
       manufacturer_id: product.manufacturer_id,
       quantity: item.quantity,
-      price_at_time_of_order: unitPrice,
+      price_at_time_of_order: line.net,
       retail_price_at_time_of_order: product.retail_price,
+      list_price_at_time_of_order: listPrice,
+      line_discount_type: line.type,
+      line_discount_value: line.value,
     };
   });
 
@@ -198,9 +208,12 @@ async function createOrderWithLedger(client, {
 
   for (const item of resolvedItems) {
     await client.query(
-      `INSERT INTO order_items (order_id, product_id, manufacturer_id, quantity, price_at_time_of_order, retail_price_at_time_of_order)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [order.id, item.product_id, item.manufacturer_id, item.quantity, item.price_at_time_of_order, item.retail_price_at_time_of_order]
+      `INSERT INTO order_items
+         (order_id, product_id, manufacturer_id, quantity, price_at_time_of_order, retail_price_at_time_of_order,
+          list_price_at_time_of_order, line_discount_type, line_discount_value)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [order.id, item.product_id, item.manufacturer_id, item.quantity, item.price_at_time_of_order, item.retail_price_at_time_of_order,
+       item.list_price_at_time_of_order, item.line_discount_type, item.line_discount_value]
     );
   }
 

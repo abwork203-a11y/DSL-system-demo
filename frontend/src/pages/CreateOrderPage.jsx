@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useBlocker, useLocation, Link } from 'react-router-dom';
 import { Plus, Minus, Loader2, ArrowLeft, X, ChevronLeft, ChevronRight, Star } from 'lucide-react';
-import { distributors as distributorsApi, products as productsApi, orders as ordersApi, reports, zonesApi } from '../api/endpoints';
+import { distributors as distributorsApi, products as productsApi, orders as ordersApi, reports, zonesApi, priceOverridesApi } from '../api/endpoints';
 import { apiErrorMessage } from '../api/client';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -9,9 +9,39 @@ import Modal from '../components/Modal';
 import { LoadingModal, SavingModal } from '../components/StatusModals';
 import { newDraftId, getDraft, saveDraft, saveDraftBeacon, deleteDraft, ORDER_STEPS as STEPS } from '../utils/orderDrafts';
 import { fetchAllPages } from '../utils/fetchAllPages';
+import { lineUnitPrice, lineDiscountAmount, isLineDiscountValid } from '../utils/lineDiscount';
 
 function money(n) {
   return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// Discount for one product line: a unit (% or amount off each unit) and a value.
+function LineDiscountInput({ item, onChange }) {
+  const type = item.line_discount_type || 'percentage';
+  const invalid = !isLineDiscountValid(item);
+  return (
+    <div className="line-discount">
+      <select
+        aria-label={`Discount type for ${item.name}`}
+        value={type}
+        onChange={(e) => onChange({ line_discount_type: e.target.value })}
+      >
+        <option value="percentage">%</option>
+        <option value="fixed">PKR</option>
+      </select>
+      <input
+        type="number"
+        min="0"
+        step="0.01"
+        placeholder="0"
+        className={invalid ? 'input-error' : undefined}
+        aria-label={`Discount per unit for ${item.name}`}
+        aria-invalid={invalid}
+        value={item.line_discount_value ?? ''}
+        onChange={(e) => onChange({ line_discount_value: e.target.value })}
+      />
+    </div>
+  );
 }
 
 export default function CreateOrderPage() {
@@ -60,6 +90,8 @@ export default function CreateOrderPage() {
   const [distributorId, setDistributorId] = useState('');
   const [distributorSearch, setDistributorSearch] = useState('');
   const [items, setItems] = useState([]);
+  // Approved special prices for the chosen distributor: product_id -> { id, price }
+  const [overrides, setOverrides] = useState(() => new Map());
   const [productSearch, setProductSearch] = useState('');
   const [discount, setDiscount] = useState('0');
   const [discountType, setDiscountType] = useState('fixed'); // 'fixed' | 'percentage'
@@ -170,9 +202,52 @@ export default function CreateOrderPage() {
   }, []);
 
   const subtotal = useMemo(
-    () => items.reduce((sum, it) => sum + Number(it.price) * Number(it.quantity), 0),
+    () => items.reduce((sum, it) => sum + lineUnitPrice(it) * Number(it.quantity), 0),
     [items]
   );
+
+  // How much the per-line discounts took off (already reflected in the subtotal).
+  const itemDiscountTotal = useMemo(
+    () => items.reduce((sum, it) => sum + lineDiscountAmount(it), 0),
+    [items]
+  );
+
+  // Load the distributor's approved special prices and apply them to the items.
+  useEffect(() => {
+    if (!distributorId) {
+      setOverrides(new Map());
+      return undefined;
+    }
+    let cancelled = false;
+    priceOverridesApi
+      .list({ distributor_id: distributorId })
+      .then((res) => {
+        if (cancelled) return;
+        setOverrides(new Map(res.data.map((o) => [o.product_id, { id: o.id, price: Number(o.price) }])));
+      })
+      .catch(() => { if (!cancelled) setOverrides(new Map()); });
+    return () => { cancelled = true; };
+  }, [distributorId]);
+
+  // Keep every item's unit price in step with the distributor's special prices
+  // (also covers a distributor change, and drafts saved before this existed).
+  useEffect(() => {
+    if (productsList.length === 0) return;
+    setItems((prev) => {
+      let changed = false;
+      const next = prev.map((it) => {
+        const product = productsList.find((p) => p.id === it.product_id);
+        if (!product) return it;
+        const o = overrides.get(it.product_id);
+        const price = o ? o.price : Number(product.price);
+        const overrideId = o ? o.id : undefined;
+        if (price === it.price && overrideId === it.price_override_id) return it;
+        changed = true;
+        return { ...it, price, price_override_id: overrideId };
+      });
+      return changed ? next : prev;
+    });
+  }, [overrides, productsList]);
 
   // The actual dollar amount being discounted, regardless of which mode is
   // active — this is what should always be subtracted from the subtotal and
@@ -233,16 +308,23 @@ export default function CreateOrderPage() {
       toast.error('That product is already on this order. Adjust its quantity instead.');
       return;
     }
+    const special = overrides.get(product.id);
     setItems([...items, {
       product_id: product.id,
       name: product.name,
       manufacturer_name: product.manufacturer_name,
       size_packaging: product.size_packaging,
-      price: Number(product.price),
+      price: special ? special.price : Number(product.price),
+      price_override_id: special ? special.id : undefined,
       retail_price: Number(product.retail_price),
       quantity: 1,
+      line_discount_type: 'percentage',
+      line_discount_value: '',
     }]);
   };
+
+  const updateLineDiscount = (productId, patch) =>
+    setItems((prev) => prev.map((it) => (it.product_id === productId ? { ...it, ...patch } : it)));
 
   const updateQty = (productId, qty) => {
     if (qty < 1) {
@@ -255,7 +337,7 @@ export default function CreateOrderPage() {
 
   const canProceed = () => {
     if (step === 0) return !!distributorId;
-    if (step === 1) return items.length > 0 && items.every((it) => Number(it.quantity) > 0);
+    if (step === 1) return items.length > 0 && items.every((it) => Number(it.quantity) > 0 && isLineDiscountValid(it));
     if (step === 3) return Number(amountPaid) <= total;
     return true;
   };
@@ -272,7 +354,15 @@ export default function CreateOrderPage() {
     try {
       const res = await ordersApi.create({
         distributor_id: Number(distributorId),
-        items: items.map((it) => ({ product_id: it.product_id, quantity: Number(it.quantity) })),
+        items: items.map((it) => {
+          const d = Number(it.line_discount_value);
+          return {
+            product_id: it.product_id,
+            quantity: Number(it.quantity),
+            ...(it.price_override_id ? { price_override_id: it.price_override_id } : {}),
+            ...(d > 0 ? { line_discount_type: it.line_discount_type || 'percentage', line_discount_value: d } : {}),
+          };
+        }),
         discount: Number(discount || 0),
         discount_type: discountType,
         freight_cost: Number(freightCost || 0),
@@ -538,12 +628,19 @@ export default function CreateOrderPage() {
                           <div className="pill-card-name">{it.name}</div>
                           <div className="pill-card-sub">{it.manufacturer_name}</div>
                           {it.size_packaging && <div className="pill-card-meta">{it.size_packaging}</div>}
+                          {it.price_override_id && <span className="badge badge-neutral">Special price</span>}
                         </div>
                         <div className="pill-card-divider" />
                         <div className="pill-card-rows">
                           <div className="pill-card-row pill-card-row-muted">
                             <span className="pill-card-row-label">Invoice price</span>
                             <span className="pill-card-row-value">{money(it.price)}</span>
+                          </div>
+                          <div className="pill-card-row">
+                            <span className="pill-card-row-label">Discount per unit</span>
+                            <span className="pill-card-row-value">
+                              <LineDiscountInput item={it} onChange={(patch) => updateLineDiscount(it.product_id, patch)} />
+                            </span>
                           </div>
                           <div className="pill-card-row">
                             <span className="pill-card-row-label">QTY</span>
@@ -581,7 +678,7 @@ export default function CreateOrderPage() {
                           </div>
                           <div className="pill-card-row">
                             <span className="pill-card-row-label">Total price</span>
-                            <span className="pill-card-row-value">{money(it.price * it.quantity)}</span>
+                            <span className="pill-card-row-value">{money(lineUnitPrice(it) * it.quantity)}</span>
                           </div>
                         </div>
                       </div>
@@ -595,6 +692,7 @@ export default function CreateOrderPage() {
                           <th>Product</th>
                           <th>Manufacturer</th>
                           <th className="num">Invoice price</th>
+                          <th>Discount per unit</th>
                           <th className="num">Qty</th>
                           <th className="num">Total price</th>
                           <th></th>
@@ -603,9 +701,16 @@ export default function CreateOrderPage() {
                       <tbody>
                         {items.map((it) => (
                           <tr key={it.product_id} className="added-product-row">
-                            <td data-label="Product">{it.name}{it.size_packaging ? <span style={{ color: 'var(--ink-muted)' }}> ({it.size_packaging})</span> : ''}</td>
+                            <td data-label="Product">{it.name}{it.size_packaging ? <span style={{ color: 'var(--ink-muted)' }}> ({it.size_packaging})</span> : ''}{it.price_override_id ? <> <span className="badge badge-neutral">Special price</span></> : null}</td>
                             <td data-label="Manufacturer">{it.manufacturer_name}</td>
-                            <td className="num" data-label="Invoice price">{money(it.price)}</td>
+                            <td className="num" data-label="Invoice price">
+                              {lineUnitPrice(it) !== Number(it.price)
+                                ? <><s style={{ color: 'var(--ink-faint)' }}>{money(it.price)}</s> {money(lineUnitPrice(it))}</>
+                                : money(it.price)}
+                            </td>
+                            <td data-label="Discount per unit">
+                              <LineDiscountInput item={it} onChange={(patch) => updateLineDiscount(it.product_id, patch)} />
+                            </td>
                             <td className="num" data-label="Qty">
                               <div className="order-qty-stepper" style={{ justifyContent: 'flex-start' }}>
                                 <button
@@ -639,7 +744,7 @@ export default function CreateOrderPage() {
                                 </button>
                               </div>
                             </td>
-                            <td className="num" data-label="Total price">{money(it.price * it.quantity)}</td>
+                            <td className="num" data-label="Total price">{money(lineUnitPrice(it) * it.quantity)}</td>
                             <td>
                               <button
                                 type="button"
@@ -720,6 +825,12 @@ export default function CreateOrderPage() {
                 <span>Subtotal</span>
                 <span className="num">{money(subtotal)}</span>
               </div>
+              {itemDiscountTotal > 0 && (
+                <div className="order-summary-row" style={{ color: 'var(--ink-muted)', fontSize: 13 }}>
+                  <span>Includes item discounts of</span>
+                  <span className="num">{money(itemDiscountTotal)}</span>
+                </div>
+              )}
               <div className="order-summary-row">
                 <span>Discount</span>
                 <span className="num">−{money(discountAmount)}</span>
@@ -774,6 +885,12 @@ export default function CreateOrderPage() {
                 <span>Subtotal</span>
                 <span className="num">{money(subtotal)}</span>
               </div>
+              {itemDiscountTotal > 0 && (
+                <div className="order-summary-row" style={{ color: 'var(--ink-muted)', fontSize: 13 }}>
+                  <span>Includes item discounts of</span>
+                  <span className="num">{money(itemDiscountTotal)}</span>
+                </div>
+              )}
               <div className="order-summary-row">
                 <span>Discount{discountType === 'percentage' ? ` (${Number(discount || 0)}%)` : ''}</span>
                 <span className="num">−{money(discountAmount)}</span>

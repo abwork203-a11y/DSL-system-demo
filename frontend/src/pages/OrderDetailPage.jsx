@@ -11,6 +11,7 @@ import Modal from '../components/Modal';
 import DownloadFormatModal from '../components/DownloadFormatModal';
 import { TableSkeleton } from '../components/Skeleton';
 import { formatDate, formatDateTime } from '../utils/format';
+import { lineDiscountLabel } from '../utils/lineDiscount';
 
 function money(n) {
   return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -335,8 +336,19 @@ export default function OrderDetailPage() {
                       </div>
                       <div className="pill-card-row">
                         <span className="pill-card-row-label">Unit price</span>
-                        <span className="pill-card-row-value">{money(it.price_at_time_of_order)}</span>
+                        <span className="pill-card-row-value">
+                          {it.line_discount_type && (
+                            <s style={{ color: 'var(--ink-faint)', marginRight: 6 }}>{money(it.list_price_at_time_of_order)}</s>
+                          )}
+                          {money(it.price_at_time_of_order)}
+                        </span>
                       </div>
+                      {it.line_discount_type && (
+                        <div className="pill-card-row">
+                          <span className="pill-card-row-label">Item discount</span>
+                          <span className="pill-card-row-value">{lineDiscountLabel(it.line_discount_type, it.line_discount_value)}</span>
+                        </div>
+                      )}
                       <div className="pill-card-row pill-card-row-muted">
                         <span className="pill-card-row-label">Line price</span>
                         <span className="pill-card-row-value">{money(it.line_total)}</span>

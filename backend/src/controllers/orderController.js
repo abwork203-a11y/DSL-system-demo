@@ -5,6 +5,7 @@ const { createRequest } = require('../services/requestService');
 const { recordAudit } = require('../utils/audit');
 const { parsePagination, paginatedResponse } = require('../utils/pagination');
 const { invalidatePrefix } = require('../utils/cache');
+const { cleanLineDiscount } = require('../utils/lineDiscount');
 
 const list = asyncHandler(async (req, res) => {
   const { distributor_id, order_status, payment_status, date_from, date_to, search } = req.query;
@@ -98,6 +99,7 @@ const create = asyncHandler(async (req, res) => {
         product_id: Number(i.product_id),
         quantity: Number(i.quantity),
         ...(i.price_override_id != null ? { price_override_id: Number(i.price_override_id) } : {}),
+        ...cleanLineDiscount(i), // the rep's per-line discount; the admin sees it when reviewing
       })),
       discount: discount || 0,
       discount_type: discount_type || 'fixed',

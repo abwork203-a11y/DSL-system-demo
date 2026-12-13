@@ -1,3 +1,5 @@
+import { netUnitPrice, lineDiscountLabel } from '../utils/lineDiscount';
+
 // Read-only, filled-in copy of the form a sales rep submitted (new distributor
 // or order). Mirrors the labels/layout of DistributorsPage's and
 // CreateOrderPage's forms so the admin reviews exactly what the rep entered.
@@ -46,8 +48,9 @@ export default function RequestDetailsForm({ request, productName, productPrice,
   if (request.type === 'order') {
     const items = Array.isArray(p.items) ? p.items : [];
     const lines = items.map((it) => {
-      const unit = (it.price_override_id && overridePrices?.get(it.price_override_id)) ?? (productPrice.get(it.product_id) || 0);
-      return { ...it, unit, line: unit * Number(it.quantity || 0) };
+      const base = (it.price_override_id && overridePrices?.get(it.price_override_id)) ?? (productPrice.get(it.product_id) || 0);
+      const unit = netUnitPrice(base, it.line_discount_type, it.line_discount_value);
+      return { ...it, base, unit, line: unit * Number(it.quantity || 0) };
     });
     const subtotal = lines.reduce((s, l) => s + l.line, 0);
     const discount = Number(p.discount || 0);
@@ -76,9 +79,12 @@ export default function RequestDetailsForm({ request, productName, productPrice,
                   <td data-label="Product">
                     {productName.get(l.product_id) || `Product #${l.product_id}`}
                     {l.price_override_id ? <span className="badge badge-amber" style={{ marginLeft: 8 }}>Special price</span> : null}
+                    {l.line_discount_type ? <span className="badge badge-amber" style={{ marginLeft: 8 }}>{lineDiscountLabel(l.line_discount_type, l.line_discount_value)}</span> : null}
                   </td>
                   <td className="num" data-label="Qty">{l.quantity}</td>
-                  <td className="num" data-label="Price">{money(l.unit)}</td>
+                  <td className="num" data-label="Price">
+                    {l.unit !== l.base ? <><s style={{ color: 'var(--ink-faint)' }}>{money(l.base)}</s> {money(l.unit)}</> : money(l.unit)}
+                  </td>
                   <td className="num" data-label="Amount">{money(l.line)}</td>
                 </tr>
               ))}

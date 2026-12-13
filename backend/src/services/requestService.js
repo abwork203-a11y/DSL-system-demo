@@ -1,6 +1,7 @@
 const { ApiError } = require('../utils/ApiError');
 const { recordAudit } = require('../utils/audit');
 const { createOrderWithLedger } = require('./ledgerService');
+const { netUnitPriceLenient } = require('../utils/lineDiscount');
 
 // Business logic for the requests/approval workflow (see
 // docs/superpowers/specs/2026-10-12-requests-approval-design.md).
@@ -255,7 +256,8 @@ async function estimateOrderTotal(db, payload) {
   let subtotal = 0;
   for (const item of items) {
     const override = item.price_override_id != null ? overrideMap.get(Number(item.price_override_id)) : null;
-    const unit = override && override.active ? Number(override.price) : priceMap.get(Number(item.product_id)) || 0;
+    const listUnit = override && override.active ? Number(override.price) : priceMap.get(Number(item.product_id)) || 0;
+    const unit = netUnitPriceLenient(listUnit, item.line_discount_type, item.line_discount_value);
     subtotal += unit * Number(item.quantity || 0);
   }
 

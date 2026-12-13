@@ -515,3 +515,16 @@ td[data-label="Date"],
   .sidebar-group + .sidebar-group { margin-top: 2px; }
   .sidebar-group-label { padding-top: 8px; }
 }
+
+
+/* ── Per-line discount control on the order form ───────────── */
+
+.line-discount {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.line-discount select { width: 64px; padding: 6px 4px; }
+.line-discount input { width: 88px; padding: 6px 8px; text-align: right; }
+.line-discount .input-error { border-color: #DC2626; }
