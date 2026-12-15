@@ -21,6 +21,9 @@ const reviewRules = [
   idRule,
   body('review_note').optional({ nullable: true }).trim().isLength({ max: 2000 }),
 ];
+router.patch('/:id/revise',requireRole('admin'), withRls(controller.revise));
+router.post('/:id/acknowledge',  withRls(controller.acknowledge));
+router.post('/:id/decline',      withRls(controller.decline));
 
 router.get('/', withRls(controller.list)); // admin = approval inbox, rep = requests in their zones (?mine=true for their own)
 router.get('/:id', idRule, validate, withRls(controller.getOne));
