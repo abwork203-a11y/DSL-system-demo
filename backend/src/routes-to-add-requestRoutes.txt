@@ -1,0 +1,13 @@
+Add these three routes to requestRoutes.js, next to the existing approve/reject/cancel routes.
+Copy the exact pattern those lines use (the middleware names may differ from what is written here).
+
+  // admin only: edit a rep's order request and send it back
+  router.patch('/:id/revise',      requireRole('admin'), withRls(controller.revise));
+
+  // the rep who submitted the request answers the admin's changes
+  router.post('/:id/acknowledge',  withRls(controller.acknowledge));
+  router.post('/:id/decline',      withRls(controller.decline));
+
+Place them BEFORE any catch-all such as router.get('/:id', ...) if one could match first.
+revise needs the admin check the approve and reject routes have. acknowledge and decline need no role
+check: the controller only lets the rep who submitted the request answer.

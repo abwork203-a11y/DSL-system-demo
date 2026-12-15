@@ -3,7 +3,7 @@ const { ApiError } = require('../utils/ApiError');
 const { recordAudit } = require('../utils/audit');
 const { parsePagination, paginatedResponse } = require('../utils/pagination');
 const { invalidatePrefix } = require('../utils/cache');
-const { normalizePayload, createRequest, applyRequest, computeWarnings } = require('../services/requestService');
+const { normalizePayload, normalizeOrderPayload, createRequest, applyRequest, computeWarnings } = require('../services/requestService');
 
 // All handlers run inside withRls (see requestRoutes.js), so req.db is the
 // RLS-scoped transaction client: a rep only ever sees requests for distributors
@@ -52,7 +52,7 @@ const list = asyncHandler(async (req, res) => {
   const result = await req.db.query(
     `${REQUEST_SELECT}
      ${where}
-     ORDER BY (r.status = 'pending') DESC, r.created_at DESC
+     ORDER BY (r.status IN ('pending', 'awaiting_rep')) DESC, r.created_at DESC
      LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
     dataParams
   );
@@ -156,7 +156,7 @@ const reject = asyncHandler(async (req, res) => {
   const rejected = await req.db.query(
     `UPDATE requests
      SET status = 'rejected', reviewed_by = $2, reviewed_at = now(), review_note = $3
-     WHERE id = $1 AND status = 'pending'
+     WHERE id = $1 AND status IN ('pending', 'awaiting_rep')
      RETURNING *`,
     [id, req.user.id, note]
   );
@@ -205,6 +205,136 @@ const cancel = asyncHandler(async (req, res) => {
 
   req.afterCommit(() => emit(req, 'request:reviewed', { requestId: Number(id), status: 'cancelled' }));
   req.respond(200, cancelled.rows[0]);
+});
+
+// ── Edit and send back ──────────────────────────────────────────────────
+// Admin only. The admin changes a rep's order request (items, quantities,
+// discounts, freight...) and sends it back. Nothing is created yet: the request
+// waits in 'awaiting_rep' until the rep accepts or declines. The rep's original
+// version is kept in original_payload so both can be compared.
+const revise = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const note = String(req.body.review_note || '').trim();
+  if (note.length < 3) throw new ApiError(400, 'Add a note telling the rep what you changed and why.');
+
+  const existing = await req.db.query('SELECT * FROM requests WHERE id = $1 FOR UPDATE', [id]);
+  if (existing.rows.length === 0) throw new ApiError(404, 'Request not found.');
+  const current = existing.rows[0];
+
+  if (current.type !== 'order') throw new ApiError(400, 'Only order requests can be edited and sent back.');
+  if (!['pending', 'awaiting_rep'].includes(current.status)) {
+    throw new ApiError(409, `This request was already ${current.status}.`);
+  }
+
+  const payload = await normalizeOrderPayload(req.db, current.distributor_id, req.body.payload);
+
+  const updated = await req.db.query(
+    `UPDATE requests
+     SET original_payload = COALESCE(original_payload, payload),
+         payload = $2::jsonb,
+         status = 'awaiting_rep',
+         reviewed_by = $3, reviewed_at = now(), review_note = $4,
+         revised_by = $3, revised_at = now()
+     WHERE id = $1
+     RETURNING *`,
+    [id, JSON.stringify(payload), req.user.id, note]
+  );
+
+  await recordAudit(req.db, {
+    userId: req.user.id,
+    action: 'REVISE',
+    entityType: 'request',
+    entityId: Number(id),
+    before: current,
+    after: updated.rows[0],
+  });
+
+  req.afterCommit(() => emit(req, 'request:reviewed', { requestId: Number(id), status: 'awaiting_rep' }));
+  req.respond(200, updated.rows[0]);
+});
+
+// Loads a request waiting for its rep, and checks the caller is that rep.
+async function loadAwaitingForRep(req, id) {
+  const existing = await req.db.query('SELECT requested_by, status FROM requests WHERE id = $1 FOR UPDATE', [id]);
+  if (existing.rows.length === 0) throw new ApiError(404, 'Request not found.');
+  if (existing.rows[0].requested_by !== req.user.id) {
+    throw new ApiError(403, 'Only the rep who submitted this request can answer it.');
+  }
+  if (existing.rows[0].status !== 'awaiting_rep') {
+    throw new ApiError(409, `This request is ${existing.rows[0].status}, so there is nothing to answer.`);
+  }
+}
+
+// The rep accepts the admin's changed version: the order is created from it,
+// exactly as if the admin had approved it (the admin already agreed to these terms).
+const acknowledge = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  await loadAwaitingForRep(req, id);
+
+  const claimed = await req.db.query(
+    `UPDATE requests
+     SET status = 'approved', acknowledged_at = now()
+     WHERE id = $1 AND status = 'awaiting_rep'
+     RETURNING *`,
+    [id]
+  );
+  if (claimed.rows.length === 0) throw new ApiError(409, 'This request was already answered.');
+  const request = claimed.rows[0];
+
+  // If this throws, withRls rolls back everything above: the request goes back to
+  // awaiting_rep and no order exists.
+  const { resultId, order } = await applyRequest(req.db, request, request.reviewed_by || req.user.id);
+
+  const updated = await req.db.query(
+    'UPDATE requests SET result_id = $2::int WHERE id = $1 RETURNING *',
+    [id, resultId]
+  );
+
+  await recordAudit(req.db, {
+    userId: req.user.id,
+    action: 'ACKNOWLEDGE',
+    entityType: 'request',
+    entityId: Number(id),
+    before: request,
+    after: updated.rows[0],
+  });
+
+  req.afterCommit(() => {
+    invalidatePrefix('route:/api/reports');
+    emit(req, 'request:reviewed', { requestId: Number(id), status: 'approved' });
+    if (order) emit(req, 'order:created', { orderId: order.id, distributorId: request.distributor_id });
+  });
+
+  req.respond(200, { ...updated.rows[0], order_id: resultId });
+});
+
+// The rep turns the admin's changes down. A reason is required; the admin sees it.
+const decline = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const reason = String(req.body.reason || '').trim();
+  if (reason.length < 3) throw new ApiError(400, 'Tell the admin why you are declining.');
+
+  await loadAwaitingForRep(req, id);
+
+  const declined = await req.db.query(
+    `UPDATE requests
+     SET status = 'declined', decline_reason = $2, declined_at = now()
+     WHERE id = $1 AND status = 'awaiting_rep'
+     RETURNING *`,
+    [id, reason.slice(0, 2000)]
+  );
+  if (declined.rows.length === 0) throw new ApiError(409, 'This request was already answered.');
+
+  await recordAudit(req.db, {
+    userId: req.user.id,
+    action: 'DECLINE',
+    entityType: 'request',
+    entityId: Number(id),
+    after: declined.rows[0],
+  });
+
+  req.afterCommit(() => emit(req, 'request:reviewed', { requestId: Number(id), status: 'declined' }));
+  req.respond(200, declined.rows[0]);
 });
 
 // ── Approved special prices (read by the order form; revoked by admin) ──
@@ -257,4 +387,4 @@ const setOverrideActive = asyncHandler(async (req, res) => {
   req.respond(200, result.rows[0]);
 });
 
-module.exports = { list, getOne, create, approve, reject, cancel, listOverrides, setOverrideActive };
+module.exports = { list, getOne, create, approve, reject, cancel, revise, acknowledge, decline, listOverrides, setOverrideActive };

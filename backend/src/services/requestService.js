@@ -1,7 +1,7 @@
 const { ApiError } = require('../utils/ApiError');
 const { recordAudit } = require('../utils/audit');
 const { createOrderWithLedger } = require('./ledgerService');
-const { netUnitPriceLenient } = require('../utils/lineDiscount');
+const { netUnitPrice, netUnitPriceLenient } = require('../utils/lineDiscount');
 
 // Business logic for the requests/approval workflow (see
 // docs/superpowers/specs/2026-10-12-requests-approval-design.md).
@@ -46,6 +46,94 @@ async function normalizeDistributorPayload(db, user, body) {
     city: clean(body.city),
     area: clean(body.area),
     address: clean(body.address, 500),
+  };
+}
+
+// Validates an order payload an admin has edited before it is sent back to the
+// rep, and returns the clean version that gets stored. It checks the same things
+// creating the order will check later, so a bad edit is refused now instead of
+// failing when the rep accepts.
+async function normalizeOrderPayload(db, distributorId, raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ApiError(400, 'payload must be an object.');
+
+  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  if (rawItems.length === 0) throw new ApiError(400, 'An order needs at least one item.');
+
+  const productIds = rawItems.map((i) => Number(i.product_id));
+  if (!productIds.every(Number.isInteger)) throw new ApiError(400, 'Every item needs a valid product.');
+  if (new Set(productIds).size !== productIds.length) throw new ApiError(400, 'A product can only appear once on an order.');
+
+  const products = await db.query('SELECT id, name, price FROM products WHERE id = ANY($1::int[])', [productIds]);
+  const productMap = new Map(products.rows.map((p) => [p.id, p]));
+
+  const overrideIds = rawItems.map((i) => i.price_override_id).filter((x) => x !== undefined && x !== null).map(Number);
+  const overrideMap = new Map();
+  if (overrideIds.length > 0) {
+    const found = await db.query(
+      'SELECT id, product_id, distributor_id, price, active FROM price_overrides WHERE id = ANY($1::int[])',
+      [overrideIds]
+    );
+    for (const row of found.rows) overrideMap.set(row.id, row);
+  }
+
+  let subtotal = 0;
+  const items = rawItems.map((i) => {
+    const product = productMap.get(Number(i.product_id));
+    if (!product) throw new ApiError(400, `Product ${i.product_id} not found.`);
+
+    const quantity = Number(i.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      throw new ApiError(400, `The quantity for ${product.name} must be more than zero.`);
+    }
+
+    const item = { product_id: product.id, quantity };
+    let listPrice = Number(product.price);
+
+    if (i.price_override_id !== undefined && i.price_override_id !== null) {
+      const o = overrideMap.get(Number(i.price_override_id));
+      if (!o || !o.active || o.product_id !== product.id || o.distributor_id !== Number(distributorId)) {
+        throw new ApiError(400, `The special price on ${product.name} is not valid for this distributor.`);
+      }
+      listPrice = Number(o.price);
+      item.price_override_id = o.id;
+    }
+
+    const line = netUnitPrice(listPrice, i.line_discount_type, i.line_discount_value, product.name);
+    if (line.type) {
+      item.line_discount_type = line.type;
+      item.line_discount_value = line.value;
+    }
+    subtotal += line.net * quantity;
+    return item;
+  });
+
+  const discountType = raw.discount_type === 'percentage' ? 'percentage' : 'fixed';
+  const discount = Number(raw.discount || 0);
+  if (!Number.isFinite(discount) || discount < 0) throw new ApiError(400, 'The order discount must be a number of 0 or more.');
+  if (discountType === 'percentage' && discount > 100) throw new ApiError(400, 'A percentage discount cannot be more than 100.');
+
+  const freight = Number(raw.freight_cost || 0);
+  if (!Number.isFinite(freight) || freight < 0) throw new ApiError(400, 'Freight must be a number of 0 or more.');
+
+  if (!['cash', 'credit'].includes(raw.payment_term)) throw new ApiError(400, 'Payment term must be cash or credit.');
+
+  const amountPaid = Number(raw.amount_paid || 0);
+  if (!Number.isFinite(amountPaid) || amountPaid < 0) throw new ApiError(400, 'Amount paid must be a number of 0 or more.');
+
+  const discountAmount = discountType === 'percentage' ? (subtotal * discount) / 100 : discount;
+  const total = Math.max(0, subtotal - discountAmount + freight);
+  if (amountPaid > total + 0.005) throw new ApiError(400, 'Amount paid cannot be more than the order total.');
+
+  return {
+    distributor_id: Number(distributorId),
+    items,
+    discount,
+    discount_type: discountType,
+    freight_cost: freight,
+    payment_term: raw.payment_term,
+    payment_status: raw.payment_status,
+    amount_paid: amountPaid,
+    notes: raw.notes ? String(raw.notes).slice(0, 2000) : null,
   };
 }
 
@@ -269,7 +357,7 @@ async function estimateOrderTotal(db, payload) {
 // Soft guardrail (never blocks approval): flags a pending order request that
 // would push the distributor past their credit_limit.
 async function computeWarnings(db, request) {
-  if (request.status !== 'pending' || request.type !== 'order') return [];
+  if (!['pending', 'awaiting_rep'].includes(request.status) || request.type !== 'order') return [];
 
   const result = await db.query('SELECT balance, credit_limit FROM distributors WHERE id = $1', [request.distributor_id]);
   const distributor = result.rows[0];
@@ -296,6 +384,7 @@ module.exports = {
   REQUEST_TYPES,
   normalizePayload,
   normalizeDistributorPayload,
+  normalizeOrderPayload,
   createRequest,
   applyRequest,
   estimateOrderTotal,
