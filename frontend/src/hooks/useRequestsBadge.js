@@ -5,9 +5,10 @@ import { useAuth } from '../context/AuthContext';
 import { useLiveOrderEvents } from '../context/SocketContext';
 
 // The number shown on the Requests link in the sidebar.
-//  - Admin: how many requests are waiting for approval. It stays until they are handled.
-//  - Sales rep: how many of their own requests were approved or rejected since they
-//    last opened the Requests page. Opening the page clears it.
+//  - Admin: requests waiting for approval, plus requests a rep declined since the
+//    admin last opened the Requests page.
+//  - Sales rep: requests waiting for their answer (the admin changed the order),
+//    plus requests approved or rejected since they last opened the Requests page.
 // It refreshes when the signed-in user changes, when you move between pages, when
 // the tab regains focus, every minute, and instantly on a live request event.
 
@@ -29,6 +30,8 @@ function writeSeen(userId) {
   }
 }
 
+const after = (iso, ms) => !!iso && new Date(iso).getTime() > ms;
+
 export default function useRequestsBadge() {
   const { user, isAdmin } = useAuth();
   const { pathname } = useLocation();
@@ -43,25 +46,28 @@ export default function useRequestsBadge() {
       return;
     }
     try {
-      if (isAdmin) {
-        const res = await requestsApi.list({ status: 'pending', page: 1, pageSize: 1 });
-        setCount(res.data.pagination?.total ?? 0);
-        return;
-      }
+      // Someone looking at the page has seen everything on it, but a request that
+      // still needs an answer keeps counting until it is answered.
+      const seen = onRequestsPage ? Date.now() : readSeen(userId);
+      if (onRequestsPage) writeSeen(userId);
 
-      // A rep who is looking at the page has, by definition, seen everything on it.
-      if (onRequestsPage) {
-        writeSeen(userId);
-        setCount(0);
+      if (isAdmin) {
+        const [pending, declined] = await Promise.all([
+          requestsApi.list({ status: 'pending', page: 1, pageSize: 1 }),
+          requestsApi.list({ status: 'declined', page: 1, pageSize: 50 }),
+        ]);
+        const unseenDeclined = (declined.data.data || []).filter((r) => after(r.declined_at, seen)).length;
+        setCount((pending.data.pagination?.total ?? 0) + unseenDeclined);
         return;
       }
 
       const res = await requestsApi.list({ mine: 'true', page: 1, pageSize: 50 });
-      const seen = readSeen(userId);
-      const unseen = (res.data.data || []).filter(
-        (r) => r.reviewed_at && new Date(r.reviewed_at).getTime() > seen
-      );
-      setCount(unseen.length);
+      const rows = res.data.data || [];
+      const awaiting = rows.filter((r) => r.status === 'awaiting_rep').length;
+      const unseen = rows.filter(
+        (r) => r.status !== 'awaiting_rep' && ['approved', 'rejected'].includes(r.status) && after(r.reviewed_at, seen)
+      ).length;
+      setCount(awaiting + unseen);
     } catch {
       // A failed check shouldn't show an error toast for a decoration; try again next time.
     }

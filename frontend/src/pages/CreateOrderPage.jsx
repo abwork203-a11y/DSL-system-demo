@@ -10,38 +10,10 @@ import { LoadingModal, SavingModal } from '../components/StatusModals';
 import { newDraftId, getDraft, saveDraft, saveDraftBeacon, deleteDraft, ORDER_STEPS as STEPS } from '../utils/orderDrafts';
 import { fetchAllPages } from '../utils/fetchAllPages';
 import { lineUnitPrice, lineDiscountAmount, isLineDiscountValid } from '../utils/lineDiscount';
+import LineDiscountInput from '../components/LineDiscountInput';
 
 function money(n) {
   return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-// Discount for one product line: a unit (% or amount off each unit) and a value.
-function LineDiscountInput({ item, onChange }) {
-  const type = item.line_discount_type || 'percentage';
-  const invalid = !isLineDiscountValid(item);
-  return (
-    <div className="line-discount">
-      <select
-        aria-label={`Discount type for ${item.name}`}
-        value={type}
-        onChange={(e) => onChange({ line_discount_type: e.target.value })}
-      >
-        <option value="percentage">%</option>
-        <option value="fixed">PKR</option>
-      </select>
-      <input
-        type="number"
-        min="0"
-        step="0.01"
-        placeholder="0"
-        className={invalid ? 'input-error' : undefined}
-        aria-label={`Discount per unit for ${item.name}`}
-        aria-invalid={invalid}
-        value={item.line_discount_value ?? ''}
-        onChange={(e) => onChange({ line_discount_value: e.target.value })}
-      />
-    </div>
-  );
 }
 
 export default function CreateOrderPage() {

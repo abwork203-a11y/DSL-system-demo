@@ -528,3 +528,28 @@ td[data-label="Date"],
 .line-discount select { width: 64px; padding: 6px 4px; }
 .line-discount input { width: 88px; padding: 6px 8px; text-align: right; }
 .line-discount .input-error { border-color: #DC2626; }
+
+
+/* ── Requests: admin edits an order and sends it back ──────── */
+
+.request-note {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  font-size: 13.5px;
+}
+
+.request-changes {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #FCD34D;
+  border-radius: var(--radius);
+  background: var(--status-pending-bg);
+  font-size: 13.5px;
+}
+
+.request-changes ul { margin: 8px 0 0; padding-left: 18px; }
+.request-changes li { margin: 3px 0; }
+.request-changes p { margin: 6px 0 0; }

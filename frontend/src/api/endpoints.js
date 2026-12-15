@@ -88,6 +88,11 @@ export const requestsApi = {
   approve: (id, review_note) => client.post(`/requests/${id}/approve`, { review_note }),
   reject: (id, review_note) => client.post(`/requests/${id}/reject`, { review_note }),
   cancel: (id) => client.post(`/requests/${id}/cancel`),
+  // Admin edits a rep's order request and sends it back (payload = the changed order).
+  revise: (id, payload, review_note) => client.patch(`/requests/${id}/revise`, { payload, review_note }),
+  // The rep answers the admin's changes. Accepting creates the order.
+  acknowledge: (id) => client.post(`/requests/${id}/acknowledge`),
+  decline: (id, reason) => client.post(`/requests/${id}/decline`, { reason }),
 };
 
 export const priceOverridesApi = {
