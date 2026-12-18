@@ -270,7 +270,7 @@ export default function OrdersPage() {
   </div>
   <div className="pill-card-row pill-card-row-muted">
     <span className="pill-card-row-label">Payment</span>
-    <span className="pill-card-row-value" style={{ textTransform: 'capitalize' }}>{o.payment_status}</span>
+    <span className="pill-card-row-value" style={{ textTransform: 'capitalize' }}>{o.payment_status}{o.is_overdue ? ', overdue' : ''}</span>
   </div>
 </div>                </Link>
               ))}
@@ -297,7 +297,10 @@ export default function OrdersPage() {
                       <td data-label="Date">{formatDate(o.order_date)}</td>
                       <td className="num" data-label="Total">{money(o.total)}</td>
                       <td data-label="Term" style={{ textTransform: 'capitalize' }}>{o.payment_term}</td>
-                      <td data-label="Payment"><StatusBadge value={o.payment_status} /></td>
+                      <td data-label="Payment">
+                        <StatusBadge value={o.payment_status} />
+                        {o.is_overdue && <> <span className="badge badge-red">Overdue</span></>}
+                      </td>
                       <td data-label="Status"><StatusBadge value={o.order_status} /></td>
                     </tr>
                   ))}

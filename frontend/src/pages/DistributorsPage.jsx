@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Pencil, Trash2, Eye, Ban, RotateCcw } from 'lucide-react';
-import { distributors as distributorsApi, zonesApi } from '../api/endpoints';
+import { Plus, Pencil, Trash2, Eye, Ban, RotateCcw, Settings } from 'lucide-react';
+import { distributors as distributorsApi, zonesApi, settingsApi } from '../api/endpoints';
 import { apiErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -13,7 +13,18 @@ import FilterToolbar from '../components/FilterToolbar';
 import { TableSkeleton } from '../components/Skeleton';
 import { scrollToTop } from '../utils/scrollToTop';
 
-const EMPTY_FORM = { name: '', contact_name: '', contact_phone: '', contact_email: '', zone_id: '', region: '', city: '', area: '', address: '' };
+const EMPTY_FORM = { name: '', contact_name: '', contact_phone: '', contact_email: '', zone_id: '', region: '', city: '', area: '', address: '', credit_limit: '', credit_days: '' };
+
+// "500,000.00 limit, 15 days", or "No limit" / "No due date" when none applies.
+function creditText(d) {
+  const limit = d.effective_credit_limit;
+  const days = d.effective_credit_days;
+  const parts = [
+    limit === null || limit === undefined ? 'No limit' : `${money(limit)} limit`,
+    days === null || days === undefined ? 'no due date' : `${days} day${Number(days) === 1 ? '' : 's'}`,
+  ];
+  return parts.join(', ');
+}
 
 function money(n) {
   return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -33,9 +44,13 @@ export default function DistributorsPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [zones, setZones] = useState([]);
+  const [creditDefaults, setCreditDefaults] = useState({ default_credit_limit: null, default_credit_days: null });
+  const [defaultsOpen, setDefaultsOpen] = useState(false);
+  const [defaultsForm, setDefaultsForm] = useState({ default_credit_limit: '', default_credit_days: '' });
 
   useEffect(() => {
     zonesApi.list().then((res) => setZones(res.data)).catch(() => {});
+    settingsApi.getCredit().then((res) => setCreditDefaults(res.data)).catch(() => {});
   }, []);
 
   // Look up a distributor's zone name from its zone_id. Returns '' (not a dash)
@@ -86,7 +101,34 @@ export default function DistributorsPage() {
     setForm({ ...EMPTY_FORM, zone_id: onlyZone });
     setEditing({});
   };
-  const openEdit = (d) => { setForm({ ...EMPTY_FORM, ...d, zone_id: d.zone_id ?? '' }); setEditing(d); };
+  const openEdit = (d) => {
+    setForm({ ...EMPTY_FORM, ...d, zone_id: d.zone_id ?? '', credit_limit: d.credit_limit ?? '', credit_days: d.credit_days ?? '' });
+    setEditing(d);
+  };
+
+  const openDefaults = () => {
+    setDefaultsForm({
+      default_credit_limit: creditDefaults.default_credit_limit ?? '',
+      default_credit_days: creditDefaults.default_credit_days ?? '',
+    });
+    setDefaultsOpen(true);
+  };
+
+  const saveDefaults = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await settingsApi.updateCredit(defaultsForm);
+      setCreditDefaults(res.data);
+      toast.success('Credit defaults saved.');
+      setDefaultsOpen(false);
+      load();
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -99,6 +141,16 @@ export default function DistributorsPage() {
     // An empty dropdown gives '' so we drop the key. The old text "zone" is no longer used.
     const payload = { ...form };
     delete payload.zone;
+    // Derived fields from the list, not part of the record
+    delete payload.effective_credit_limit;
+    delete payload.effective_credit_days;
+    delete payload.overdue_amount;
+    delete payload.overdue_since;
+    // Credit terms are the admin's to set. Blank means "use the default".
+    if (!isAdmin) {
+      delete payload.credit_limit;
+      delete payload.credit_days;
+    }
     if (payload.zone_id === '' || payload.zone_id == null) {
       // Editing: send null so an existing zone can be cleared. Creating: just omit it.
       if (editing?.id) payload.zone_id = null;
@@ -160,7 +212,14 @@ export default function DistributorsPage() {
           <h1>Distributors</h1>
           <p>{pagination?.total ?? '…'} total</p>
         </div>
-        <button className="btn" onClick={openNew}><Plus size={16} /> Add Distributor</button>
+        <div className="page-header-actions">
+          {isAdmin && (
+            <button className="btn btn-secondary" onClick={openDefaults}>
+              <Settings size={16} /> Credit defaults
+            </button>
+          )}
+          <button className="btn" onClick={openNew}><Plus size={16} /> Add distributor</button>
+        </div>
       </div>
 
       <FilterToolbar
@@ -219,6 +278,16 @@ export default function DistributorsPage() {
                     <span className="pill-card-row-label">Balance</span>
                     <span className="pill-card-row-value">{money(d.balance)}</span>
                   </div>
+                  <div className="pill-card-row">
+                    <span className="pill-card-row-label">Credit</span>
+                    <span className="pill-card-row-value">{creditText(d)}</span>
+                  </div>
+                  {Number(d.overdue_amount) > 0 && (
+                    <div className="pill-card-row">
+                      <span className="pill-card-row-label">Overdue</span>
+                      <span className="pill-card-row-value">{money(d.overdue_amount)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -232,6 +301,7 @@ export default function DistributorsPage() {
                   <th>Zone / City</th>
                   <th>Contact</th>
                   <th className="num">Balance</th>
+                  <th>Credit</th>
                   <th>Status</th>
                   <th></th>
                 </tr>
@@ -243,6 +313,10 @@ export default function DistributorsPage() {
                     <td data-label="Zone / City">{[zoneName(d), d.city].filter(Boolean).join(', ') || '—'}</td>
                     <td data-label="Contact">{d.contact_name || '—'}{d.contact_phone ? `, ${d.contact_phone}` : ''}</td>
                     <td className="num" data-label="Balance">{money(d.balance)}</td>
+                    <td data-label="Credit">
+                      {creditText(d)}
+                      {Number(d.overdue_amount) > 0 && <> <span className="badge badge-red">Overdue</span></>}
+                    </td>
                     <td data-label="Status"><StatusBadge value={d.status} /></td>
                     <td className="table-actions" onClick={(e) => e.stopPropagation()}>
                       <Link to={`/ledger?distributor_id=${d.id}`} className="btn-ghost" title="View ledger" aria-label="View ledger"><Eye size={15} /></Link>
@@ -255,7 +329,7 @@ export default function DistributorsPage() {
                   </tr>
                 ))}
                 {rows.length === 0 && (
-                  <tr><td colSpan={6}><div className="empty-state">{emptyMessage}</div></td></tr>
+                  <tr><td colSpan={7}><div className="empty-state">{emptyMessage}</div></td></tr>
                 )}
               </tbody>
             </table>
@@ -324,8 +398,81 @@ export default function DistributorsPage() {
                 <input value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} />
               </div>
             </div>
+            {isAdmin ? (
+              <div className="field-row">
+                <div className="field">
+                  <label>Credit limit</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder={creditDefaults.default_credit_limit !== null ? `Default: ${money(creditDefaults.default_credit_limit)}` : 'Default: no limit'}
+                    value={form.credit_limit ?? ''}
+                    onChange={(e) => setForm({ ...form, credit_limit: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label>Credit days</label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder={creditDefaults.default_credit_days !== null ? `Default: ${creditDefaults.default_credit_days}` : 'Default: none'}
+                    value={form.credit_days ?? ''}
+                    onChange={(e) => setForm({ ...form, credit_days: e.target.value })}
+                  />
+                </div>
+              </div>
+            ) : (
+              editing?.id && (
+                <p style={{ color: 'var(--ink-muted)', fontSize: 13, margin: '0 0 14px' }}>
+                  Credit: {creditText(editing)}. An admin sets credit terms.
+                </p>
+              )
+            )}
+            {isAdmin && (
+              <p style={{ color: 'var(--ink-muted)', fontSize: 12.5, margin: '-6px 0 14px' }}>
+                Leave a credit field blank to use the default.
+              </p>
+            )}
             <button className="btn" type="submit" disabled={saving || noZoneAvailable} style={{ width: '100%', justifyContent: 'center' }}>
               {saving ? 'Saving…' : 'Save distributor'}
+            </button>
+          </form>
+        </Modal>
+      )}
+
+      {defaultsOpen && (
+        <Modal title="Credit defaults" onClose={() => !saving && setDefaultsOpen(false)} width={460}>
+          <form onSubmit={saveDefaults}>
+            <p style={{ color: 'var(--ink-muted)', fontSize: 13.5, margin: '0 0 14px' }}>
+              These apply to every distributor that has no credit limit or credit days of its own.
+              Leave a field blank for no limit or no due date.
+            </p>
+            <div className="field">
+              <label htmlFor="def-limit">Default credit limit</label>
+              <input
+                id="def-limit"
+                type="number"
+                min="0"
+                step="0.01"
+                value={defaultsForm.default_credit_limit}
+                onChange={(e) => setDefaultsForm({ ...defaultsForm, default_credit_limit: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="def-days">Default credit days</label>
+              <input
+                id="def-days"
+                type="number"
+                min="1"
+                step="1"
+                value={defaultsForm.default_credit_days}
+                onChange={(e) => setDefaultsForm({ ...defaultsForm, default_credit_days: e.target.value })}
+              />
+            </div>
+            <button className="btn" type="submit" disabled={saving} style={{ width: '100%', justifyContent: 'center' }}>
+              {saving ? 'Saving…' : 'Save defaults'}
             </button>
           </form>
         </Modal>

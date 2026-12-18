@@ -95,6 +95,12 @@ export const requestsApi = {
   decline: (id, reason) => client.post(`/requests/${id}/decline`, { reason }),
 };
 
+export const settingsApi = {
+  // Default credit limit and credit days for all distributors. Only admins can update.
+  getCredit: () => client.get('/settings/credit'),
+  updateCredit: (data) => client.put('/settings/credit', data),
+};
+
 export const priceOverridesApi = {
   list: (params) => client.get('/price-overrides', { params }),
   setActive: (id, active) => client.patch(`/price-overrides/${id}`, { active }),

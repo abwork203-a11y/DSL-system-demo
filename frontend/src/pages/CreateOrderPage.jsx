@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useBlocker, useLocation, Link } from 'react-router-dom';
-import { Plus, Minus, Loader2, ArrowLeft, X, ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import { Plus, Minus, Loader2, ArrowLeft, X, ChevronLeft, ChevronRight, Star, AlertTriangle } from 'lucide-react';
 import { distributors as distributorsApi, products as productsApi, orders as ordersApi, reports, zonesApi, priceOverridesApi } from '../api/endpoints';
 import { apiErrorMessage } from '../api/client';
 import { useToast } from '../context/ToastContext';
@@ -11,6 +11,7 @@ import { newDraftId, getDraft, saveDraft, saveDraftBeacon, deleteDraft, ORDER_ST
 import { fetchAllPages } from '../utils/fetchAllPages';
 import { lineUnitPrice, lineDiscountAmount, isLineDiscountValid } from '../utils/lineDiscount';
 import LineDiscountInput from '../components/LineDiscountInput';
+import { formatDate } from '../utils/format';
 
 function money(n) {
   return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -366,6 +367,23 @@ export default function CreateOrderPage() {
   };
 
   const selectedDistributor = distributorsList.find((d) => d.id === Number(distributorId));
+
+  // Soft warnings on the review step (they never block the order): the credit limit
+  // that applies to this distributor, and anything already overdue.
+  const creditWarnings = [];
+  if (selectedDistributor) {
+    const limit = selectedDistributor.effective_credit_limit;
+    if (limit !== null && limit !== undefined) {
+      const projected = Number(selectedDistributor.balance) + total - Number(amountPaid || 0);
+      if (projected > Number(limit)) {
+        creditWarnings.push(`This order would put ${selectedDistributor.name}'s balance at ${money(projected)}, over their credit limit of ${money(limit)}.`);
+      }
+    }
+    if (paymentTerm === 'credit' && Number(selectedDistributor.overdue_amount) > 0) {
+      creditWarnings.push(`${selectedDistributor.name} has ${money(selectedDistributor.overdue_amount)} overdue, the oldest due on ${formatDate(selectedDistributor.overdue_since)}.`);
+    }
+  }
+  const creditDays = selectedDistributor?.effective_credit_days;
 
   return (
     <div className="content" style={{ maxWidth:980 }}>
@@ -849,9 +867,18 @@ export default function CreateOrderPage() {
             <div style={{ fontSize: 14, lineHeight: 2 }}>
               <div><strong>Distributor:</strong> {selectedDistributor?.name}</div>
               <div><strong>Items:</strong> {items.length}</div>
-              <div><strong>Payment Term:</strong> <span style={{ textTransform: 'capitalize' }}>{paymentTerm}</span></div>
-              <div><strong>Amount Paid Now:</strong> <span className="num">{money(amountPaid)}</span></div>
+              <div><strong>Payment term:</strong> <span style={{ textTransform: 'capitalize' }}>{paymentTerm}</span></div>
+              {paymentTerm === 'credit' && creditDays ? (
+                <div><strong>Payment due:</strong> within {creditDays} day{Number(creditDays) === 1 ? '' : 's'} of the order date</div>
+              ) : null}
+              <div><strong>Amount paid now:</strong> <span className="num">{money(amountPaid)}</span></div>
             </div>
+            {creditWarnings.map((w) => (
+              <div key={w} className="request-warning">
+                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>{w}</span>
+              </div>
+            ))}
             <div className="order-summary">
               <div className="order-summary-row">
                 <span>Subtotal</span>

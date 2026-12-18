@@ -285,6 +285,18 @@ export default function OrderDetailPage() {
                       <div style={{ textTransform: 'capitalize' }}>{order.payment_term}</div>
                     </div>
                   </div>
+                  {order.payment_term === 'credit' && order.effective_due_date && (
+                    <div className="info-strip-item">
+                      <CalendarDays size={18} />
+                      <div>
+                        <div className="stat-label">Due date</div>
+                        <div>
+                          {formatDate(order.effective_due_date)}
+                          {order.is_overdue && <> <span className="badge badge-red">Overdue</span></>}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   <div className="info-strip-item">
                     <CircleDot size={18} />
                     <div>

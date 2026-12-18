@@ -553,3 +553,19 @@ td[data-label="Date"],
 .request-changes ul { margin: 8px 0 0; padding-left: 18px; }
 .request-changes li { margin: 3px 0; }
 .request-changes p { margin: 6px 0 0; }
+
+
+/* ── Credit warnings (order review, request review) ────────── */
+
+.request-warning {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #FCD34D;
+  border-radius: var(--radius);
+  background: var(--status-pending-bg);
+  color: #92400E;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
