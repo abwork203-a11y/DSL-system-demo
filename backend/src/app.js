@@ -95,7 +95,7 @@ function createApp() {
   app.use('/api/zones', zonesRoutes);
   app.use('/api/requests', requestRoutes);
   app.use('/api/price-overrides', priceOverrideRoutes);
-
+  app.use('/api/settings', require('./routes/settingsRoutes'));
   app.use(notFound);
   app.use(errorHandler);
 

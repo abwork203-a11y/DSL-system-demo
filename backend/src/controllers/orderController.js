@@ -50,10 +50,19 @@ const list = asyncHandler(async (req, res) => {
 
   const dataParams = [...params, pageSize, offset];
   const result = await req.db.query(
-    `SELECT o.*, d.name AS distributor_name, u.name AS created_by_name
+    `SELECT o.*, d.name AS distributor_name, u.name AS created_by_name,
+            to_char(x.due, 'YYYY-MM-DD') AS effective_due_date,
+            (x.due IS NOT NULL AND x.due < CURRENT_DATE
+              AND o.order_status <> 'cancelled' AND o.payment_status <> 'paid') AS is_overdue
      FROM orders o
      JOIN distributors d ON d.id = o.distributor_id
      LEFT JOIN users u ON u.id = o.created_by
+     LEFT JOIN credit_settings cs ON cs.id = 1
+     LEFT JOIN LATERAL (
+       SELECT CASE WHEN o.payment_term = 'credit'
+                   THEN COALESCE(o.due_date, o.order_date::date + COALESCE(d.credit_days, cs.default_credit_days))
+              END AS due
+     ) x ON true
      ${where}
      ORDER BY o.order_date DESC
      LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
@@ -64,10 +73,19 @@ const list = asyncHandler(async (req, res) => {
 
 const getOne = asyncHandler(async (req, res) => {
   const orderResult = await req.db.query(
-    `SELECT o.*, d.name AS distributor_name, u.name AS created_by_name
+    `SELECT o.*, d.name AS distributor_name, u.name AS created_by_name,
+            to_char(x.due, 'YYYY-MM-DD') AS effective_due_date,
+            (x.due IS NOT NULL AND x.due < CURRENT_DATE
+              AND o.order_status <> 'cancelled' AND o.payment_status <> 'paid') AS is_overdue
      FROM orders o
      JOIN distributors d ON d.id = o.distributor_id
      LEFT JOIN users u ON u.id = o.created_by
+     LEFT JOIN credit_settings cs ON cs.id = 1
+     LEFT JOIN LATERAL (
+       SELECT CASE WHEN o.payment_term = 'credit'
+                   THEN COALESCE(o.due_date, o.order_date::date + COALESCE(d.credit_days, cs.default_credit_days))
+              END AS due
+     ) x ON true
      WHERE o.id = $1`,
     [req.params.id]
   );

@@ -4,6 +4,26 @@ const { ApiError } = require('../utils/ApiError');
 const { recordAudit } = require('../utils/audit');
 const { parsePagination, paginatedResponse } = require('../utils/pagination');
 const { getUserZoneIds, assertZoneAllowed } = require('../utils/zoneAccess');
+const {
+  getCreditDefaults,
+  withEffectiveCredit,
+  getOverdueByDistributor,
+  parseCreditLimit,
+  parseCreditDays,
+} = require('../utils/creditTerms');
+
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+// Adds the credit limit and days that apply (own value or the default), and any overdue amount.
+async function attachCredit(db, rows) {
+  const defaults = await getCreditDefaults(db);
+  const overdue = await getOverdueByDistributor(db, rows.map((r) => r.id), defaults.default_credit_days);
+  return rows.map((r) => ({
+    ...withEffectiveCredit(r, defaults),
+    overdue_amount: overdue.get(r.id)?.amount ?? 0,
+    overdue_since: overdue.get(r.id)?.oldest ?? null,
+  }));
+}
 
 const list = asyncHandler(async (req, res) => {
   const { search, status, zone_id } = req.query;
@@ -41,7 +61,7 @@ const list = asyncHandler(async (req, res) => {
     `SELECT * FROM distributors ${where} ORDER BY name LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, pageSize, offset]
   );
-  req.respond(200, paginatedResponse(result.rows, total, page, pageSize));
+  req.respond(200, paginatedResponse(await attachCredit(req.db, result.rows), total, page, pageSize));
 });
 
 const getOne = asyncHandler(async (req, res) => {
@@ -53,12 +73,17 @@ const getOne = asyncHandler(async (req, res) => {
     if (!allowed.includes(Number(result.rows[0].zone_id))) throw new ApiError(404, 'Distributor not found.');
   }
 
-  req.respond(200, result.rows[0]);
+  const [withCredit] = await attachCredit(req.db, [result.rows[0]]);
+  req.respond(200, withCredit);
 });
 
 const create = asyncHandler(async (req, res) => {
   const { name, contact_name, contact_phone, contact_email, zone_id, region, city, area, address } = req.body; 
   if (!name) throw new ApiError(400, 'name is required.');
+
+  // Credit terms are the admin's to set. A blank value means "use the default".
+  const creditLimit = req.user.role === 'admin' ? parseCreditLimit(req.body.credit_limit) : null;
+  const creditDays = req.user.role === 'admin' ? parseCreditDays(req.body.credit_days) : null;
 
   // Sales reps don't add distributors directly: it becomes a pending request an
   // admin must approve. Nothing is created until then.
@@ -82,9 +107,9 @@ const create = asyncHandler(async (req, res) => {
  const result = await req.db.query(
   `INSERT INTO distributors (
      name, contact_name, contact_phone, contact_email,
-     zone_id, region, city, area, address
+     zone_id, region, city, area, address, credit_limit, credit_days
    )
-   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
    RETURNING *`,
   [
     name,
@@ -95,11 +120,14 @@ const create = asyncHandler(async (req, res) => {
     region || null,
     city || null,
     area || null,
-    address || null
+    address || null,
+    creditLimit,
+    creditDays
   ]
 );
   await recordAudit(req.db, { userId: req.user.id, action: 'CREATE', entityType: 'distributor', entityId: result.rows[0].id, after: result.rows[0] });
-  req.respond(201, result.rows[0]);
+  const [created] = await attachCredit(req.db, [result.rows[0]]);
+  req.respond(201, created);
 });
 
 const update = asyncHandler(async (req, res) => {
@@ -122,6 +150,15 @@ const update = asyncHandler(async (req, res) => {
 
   const existing = await req.db.query('SELECT * FROM distributors WHERE id = $1', [id]);
   if (existing.rows.length === 0) throw new ApiError(404, 'Distributor not found.');
+
+  // Credit terms: only an admin can change them (a rep's values are ignored, since
+  // the edit form sends the whole record back). Sending a blank value resets that term
+  // to the default; leaving the key out leaves it alone.
+  const isAdmin = req.user.role === 'admin';
+  const hasCreditLimit = isAdmin && hasOwn(req.body, 'credit_limit');
+  const hasCreditDays = isAdmin && hasOwn(req.body, 'credit_days');
+  const creditLimit = hasCreditLimit ? parseCreditLimit(req.body.credit_limit) : null;
+  const creditDays = hasCreditDays ? parseCreditDays(req.body.credit_days) : null;
 
   // A rep can only edit distributors in their own zones, and can only move one
   // into another of their own zones (never clear the zone or use someone else's).
@@ -146,7 +183,9 @@ const update = asyncHandler(async (req, res) => {
      city = COALESCE($7, city),
      area = COALESCE($8, area),
      address = COALESCE($9, address),
-     status = COALESCE($10, status)
+     status = COALESCE($10, status),
+     credit_limit = CASE WHEN $13::boolean THEN $14::numeric ELSE credit_limit END,
+     credit_days = CASE WHEN $15::boolean THEN $16::int ELSE credit_days END
    WHERE id = $11
    RETURNING *`,
   [
@@ -164,10 +203,15 @@ const update = asyncHandler(async (req, res) => {
     // zone_id present in the body (even as null/'') means "set it" — that is how a zone gets cleared.
     // Omitting the key leaves the zone untouched.
     Object.prototype.hasOwnProperty.call(req.body, 'zone_id'),
+    hasCreditLimit,
+    creditLimit,
+    hasCreditDays,
+    creditDays,
   ]
 );
   await recordAudit(req.db, { userId: req.user.id, action: 'UPDATE', entityType: 'distributor', entityId: id, before: existing.rows[0], after: result.rows[0] });
-  req.respond(200, result.rows[0]);
+  const [updated] = await attachCredit(req.db, [result.rows[0]]);
+  req.respond(200, updated);
 });
 
 const remove = asyncHandler(async (req, res) => {

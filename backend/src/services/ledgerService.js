@@ -206,6 +206,25 @@ async function createOrderWithLedger(client, {
   await client.query('UPDATE orders SET order_number = $1 WHERE id = $2', [orderNumber, order.id]);
   order.order_number = orderNumber;
 
+  // A credit order gets a due date: today plus the distributor's credit days (or the default).
+  if (paymentTerm === 'credit') {
+    const terms = await client.query(
+      `SELECT COALESCE(d.credit_days, cs.default_credit_days) AS days
+         FROM distributors d
+         LEFT JOIN credit_settings cs ON cs.id = 1
+        WHERE d.id = $1`,
+      [distributorId]
+    );
+    const days = terms.rows[0] ? terms.rows[0].days : null;
+    if (days !== null && days !== undefined) {
+      const due = await client.query(
+        "UPDATE orders SET due_date = CURRENT_DATE + $2::int WHERE id = $1 RETURNING to_char(due_date, 'YYYY-MM-DD') AS due_date",
+        [order.id, days]
+      );
+      order.due_date = due.rows[0].due_date;
+    }
+  }
+
   for (const item of resolvedItems) {
     await client.query(
       `INSERT INTO order_items

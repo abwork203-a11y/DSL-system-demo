@@ -2,6 +2,7 @@ const { ApiError } = require('../utils/ApiError');
 const { recordAudit } = require('../utils/audit');
 const { createOrderWithLedger } = require('./ledgerService');
 const { netUnitPrice, netUnitPriceLenient } = require('../utils/lineDiscount');
+const { getCreditDefaults, getOverdueByDistributor } = require('../utils/creditTerms');
 
 // Business logic for the requests/approval workflow (see
 // docs/superpowers/specs/2026-10-12-requests-approval-design.md).
@@ -354,30 +355,52 @@ async function estimateOrderTotal(db, payload) {
   return Math.max(0, subtotal - discountAmount + Number(payload.freight_cost || 0));
 }
 
-// Soft guardrail (never blocks approval): flags a pending order request that
-// would push the distributor past their credit_limit.
+// Soft guardrails (never block approval) for a pending order request:
+//  - the order would push the distributor past their credit limit (their own, or the default)
+//  - a credit order for a distributor who already has overdue credit orders
 async function computeWarnings(db, request) {
   if (!['pending', 'awaiting_rep'].includes(request.status) || request.type !== 'order') return [];
 
-  const result = await db.query('SELECT balance, credit_limit FROM distributors WHERE id = $1', [request.distributor_id]);
+  const result = await db.query('SELECT balance, credit_limit, credit_days FROM distributors WHERE id = $1', [request.distributor_id]);
   const distributor = result.rows[0];
-  if (!distributor || distributor.credit_limit === null) return [];
+  if (!distributor) return [];
 
-  const total = await estimateOrderTotal(db, request.payload);
-  const projected = Number((Number(distributor.balance) + total - Number(request.payload.amount_paid || 0)).toFixed(2));
-  const limit = Number(distributor.credit_limit);
+  const defaults = await getCreditDefaults(db);
+  const warnings = [];
 
-  if (projected > limit) {
-    return [
-      {
+  const rawLimit = distributor.credit_limit !== null && distributor.credit_limit !== undefined
+    ? distributor.credit_limit
+    : defaults.default_credit_limit;
+
+  if (rawLimit !== null && rawLimit !== undefined) {
+    const total = await estimateOrderTotal(db, request.payload);
+    const projected = Number((Number(distributor.balance) + total - Number(request.payload.amount_paid || 0)).toFixed(2));
+    const limit = Number(rawLimit);
+
+    if (projected > limit) {
+      warnings.push({
         code: 'credit_limit_exceeded',
         message: `Approving this order would put the distributor's balance at ${projected.toFixed(2)}, over their credit limit of ${limit.toFixed(2)}.`,
         projected_balance: projected,
         credit_limit: limit,
-      },
-    ];
+      });
+    }
   }
-  return [];
+
+  if (request.payload.payment_term === 'credit') {
+    const overdue = await getOverdueByDistributor(db, [request.distributor_id], defaults.default_credit_days);
+    const o = overdue.get(Number(request.distributor_id));
+    if (o && o.amount > 0) {
+      warnings.push({
+        code: 'credit_overdue',
+        message: `This distributor has ${o.amount.toFixed(2)} overdue on ${o.count} credit order${o.count === 1 ? '' : 's'}, the oldest due on ${o.oldest}.`,
+        overdue_amount: o.amount,
+        oldest_due: o.oldest,
+      });
+    }
+  }
+
+  return warnings;
 }
 
 module.exports = {

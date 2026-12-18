@@ -1,0 +1,24 @@
+New file: backend/src/routes/settingsRoutes.js  (below), plus ONE line in app.js.
+
+--- settingsRoutes.js ---
+Copy the import lines for requireAuth (and withRls) from zonesRoutes.js. The paths below are a guess.
+
+  const express = require('express');
+  const { requireAuth } = require('../middleware/auth');
+  const { withRls } = require('../middleware/rls');
+  const controller = require('../controllers/settingsController');
+
+  const router = express.Router();
+
+  router.get('/credit', requireAuth, withRls(controller.getCredit));
+  router.put('/credit', requireAuth, withRls(controller.updateCredit));
+
+  module.exports = router;
+
+If zonesRoutes.js applies requireAuth in a different way (for example router.use(requireAuth)),
+do the same here. The controller checks the admin role itself, so no role middleware is needed.
+
+--- app.js ---
+Next to the line that mounts the zones routes, add the same kind of line:
+
+  app.use('/api/settings', require('./routes/settingsRoutes'));
