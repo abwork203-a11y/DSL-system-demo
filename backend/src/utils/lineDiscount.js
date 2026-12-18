@@ -50,4 +50,11 @@ function cleanLineDiscount(item) {
   return { line_discount_type: type, line_discount_value: v };
 }
 
-module.exports = { netUnitPrice, netUnitPriceLenient, cleanLineDiscount };
+// "10% off" or "260.00 off" for a stored line discount; '' when there is none.
+function describeLineDiscount(type, value) {
+  const v = Number(value);
+  if (!type || !Number.isFinite(v) || v <= 0) return '';
+  return type === 'percentage' ? `${v}% off` : `${v.toFixed(2)} off`;
+}
+
+module.exports = { netUnitPrice, netUnitPriceLenient, cleanLineDiscount, describeLineDiscount };

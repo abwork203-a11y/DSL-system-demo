@@ -1,4 +1,5 @@
 const { asyncHandler } = require('../utils/asyncHandler');
+const { getCreditDefaults } = require('../utils/creditTerms');
 
 // Optional ?month=YYYY-MM filter shared by the report endpoints.
 // monthStart('2026-09') -> '2026-09-01'. Anything invalid or missing -> null
@@ -31,8 +32,26 @@ const dashboardSummary = asyncHandler(async (req, res) => {
       AND payment_status != 'unpaid'
   `, [month]);
 
+  // Unpaid credit orders past their due date (zone-filtered for reps by row-level security).
+  // Orders made before due dates existed use order date + the distributor's credit days.
+  const defaults = await getCreditDefaults(req.db);
+  const overdue = await req.db.query(
+    `SELECT COALESCE(SUM(o.total - o.amount_paid), 0) AS amount, COUNT(*)::int AS n
+       FROM orders o
+       JOIN distributors d ON d.id = o.distributor_id
+       CROSS JOIN LATERAL (
+         SELECT COALESCE(o.due_date, o.order_date::date + COALESCE(d.credit_days, $1::int)) AS due
+       ) x
+      WHERE o.payment_term = 'credit'
+        AND o.order_status <> 'cancelled'
+        AND o.payment_status <> 'paid'
+        AND x.due < CURRENT_DATE`,
+    [defaults.default_credit_days]
+  );
+
   req.respond(200, {
     ordersByStatus: orders.rows,
+    overdue: { amount: Number(overdue.rows[0].amount), count: overdue.rows[0].n },
     totalOutstanding: Number(receivables.rows[0].total_outstanding),
     distributorsByStatus: distributors.rows,
     currentMonth: {

@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { ApiError } = require('../utils/ApiError');
+const { describeLineDiscount } = require('../utils/lineDiscount');
 
 // Excel (and other spreadsheet apps) treat a cell starting with =, +, -, or @
 // as a formula. If a distributor/product/manufacturer name or a note field
@@ -26,10 +27,14 @@ async function getOrderWithItems(db, orderId) {
   const orderResult = await db.query(
     `SELECT o.*, d.name AS distributor_name, d.contact_name AS distributor_contact,
             d.contact_phone AS distributor_phone, d.city, d.area, d.zone,
-            u.name AS created_by_name
+            u.name AS created_by_name,
+            to_char(CASE WHEN o.payment_term = 'credit'
+                         THEN COALESCE(o.due_date, o.order_date::date + COALESCE(d.credit_days, cs.default_credit_days))
+                    END, 'YYYY-MM-DD') AS effective_due_date
      FROM orders o
      JOIN distributors d ON d.id = o.distributor_id
      LEFT JOIN users u ON u.id = o.created_by
+     LEFT JOIN credit_settings cs ON cs.id = 1
      WHERE o.id = $1`,
     [orderId]
   );
@@ -66,7 +71,7 @@ const invoiceExcel = asyncHandler(async (req, res) => {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Invoice');
 
-  sheet.mergeCells('A1:F1');
+  sheet.mergeCells('A1:G1');
   sheet.getCell('A1').value = `Invoice ${order.order_number}`;
   sheet.getCell('A1').font = { size: 16, bold: true };
 
@@ -80,9 +85,13 @@ const invoiceExcel = asyncHandler(async (req, res) => {
   sheet.getCell('B6').value = order.payment_term;
   sheet.getCell('A7').value = 'Payment Status:';
   sheet.getCell('B7').value = order.payment_status;
+  if (order.effective_due_date) {
+    sheet.getCell('A8').value = 'Due Date:';
+    sheet.getCell('B8').value = order.effective_due_date;
+  }
 
   sheet.addRow([]);
-  const headerRow = sheet.addRow(['Sr#', 'Product', 'Retail Price', 'Invoice Price', 'Qty', 'Value']);
+  const headerRow = sheet.addRow(['Sr#', 'Product', 'Retail Price', 'Invoice Price', 'Item Discount', 'Qty', 'Value']);
   headerRow.font = { bold: true };
 
   let grossValue = 0;
@@ -97,11 +106,17 @@ const invoiceExcel = asyncHandler(async (req, res) => {
       ? `${item.product_name} (${item.size_packaging})`
       : item.product_name;
 
+    // Invoice Price is what is charged per unit, after any item discount.
+    const discountText = item.line_discount_type
+      ? `${describeLineDiscount(item.line_discount_type, item.line_discount_value)} (list ${Number(item.list_price_at_time_of_order).toFixed(2)})`
+      : '';
+
     sheet.addRow(sanitizeRow([
       index + 1,
       productLabel,
       retailPrice,
       invoicePrice,
+      discountText,
       qty,
       value,
     ]));
@@ -112,10 +127,10 @@ const invoiceExcel = asyncHandler(async (req, res) => {
   const netValue = Number(order.total);
 
   sheet.addRow([]);
-  sheet.addRow(['', '', '', '', 'Gross Value', grossValue]);
-  sheet.addRow(['', '', '', '', 'Discount', discount]);
-  sheet.addRow(['', '', '', '', 'Freight', freight]);
-  const totalRow = sheet.addRow(['', '', '', '', 'Net Value', netValue]);
+  sheet.addRow(['', '', '', '', '', 'Gross Value', grossValue]);
+  sheet.addRow(['', '', '', '', '', 'Discount', discount]);
+  sheet.addRow(['', '', '', '', '', 'Freight', freight]);
+  const totalRow = sheet.addRow(['', '', '', '', '', 'Net Value', netValue]);
   totalRow.font = { bold: true };
 
   sheet.columns.forEach((col) => { col.width = 20; });
@@ -145,15 +160,17 @@ const invoicePdf = asyncHandler(async (req, res) => {
     .text(`Date: ${new Date(order.order_date).toLocaleDateString()}`)
     .text(`Payment Term: ${order.payment_term}`)
     .text(`Payment Status: ${order.payment_status}`);
+  if (order.effective_due_date) doc.text(`Due Date: ${order.effective_due_date}`);
   doc.moveDown();
 
   const tableTop = doc.y;
-  const cols = { sr: 50, product: 90, retail: 280, invoice: 360, qty: 440, value: 480 };
+  const cols = { sr: 50, product: 80, retail: 225, invoice: 290, discount: 355, qty: 440, value: 480 };
   doc.fontSize(10).font('Helvetica-Bold');
   doc.text('Sr#', cols.sr, tableTop);
   doc.text('Product', cols.product, tableTop);
   doc.text('Retail Price', cols.retail, tableTop);
   doc.text('Invoice Price', cols.invoice, tableTop);
+  doc.text('Discount', cols.discount, tableTop);
   doc.text('Qty', cols.qty, tableTop);
   doc.text('Value', cols.value, tableTop);
   doc.moveDown(0.5);
@@ -169,9 +186,10 @@ const invoicePdf = asyncHandler(async (req, res) => {
     grossValue += value;
 
     doc.text(String(index + 1), cols.sr, y);
-    doc.text(`${item.product_name}${item.size_packaging ? ` (${item.size_packaging})` : ''}`, cols.product, y, { width: 180 });
+    doc.text(`${item.product_name}${item.size_packaging ? ` (${item.size_packaging})` : ''}`, cols.product, y, { width: 140 });
     doc.text(retailPrice.toFixed(2), cols.retail, y);
     doc.text(invoicePrice.toFixed(2), cols.invoice, y);
+    doc.text(describeLineDiscount(item.line_discount_type, item.line_discount_value), cols.discount, y, { width: 80 });
     doc.text(String(qty), cols.qty, y);
     doc.text(value.toFixed(2), cols.value, y);
     doc.moveDown();
@@ -240,7 +258,24 @@ const exportProducts = asyncHandler(async (req, res) => {
 });
 
 const exportDistributors = asyncHandler(async (req, res) => {
-  const result = await req.db.query('SELECT name, zone, city, contact_name, contact_phone, balance, status FROM distributors ORDER BY name');
+  // Credit limit and days are the ones that apply (the distributor's own, else the default).
+  const result = await req.db.query(
+    `SELECT d.name, COALESCE(z.name, d.zone) AS zone, d.city, d.contact_name, d.contact_phone, d.balance, d.status,
+            COALESCE(d.credit_limit, cs.default_credit_limit) AS credit_limit,
+            COALESCE(d.credit_days, cs.default_credit_days) AS credit_days,
+            od.overdue AS overdue_amount
+     FROM distributors d
+     LEFT JOIN zones z ON z.id = d.zone_id
+     LEFT JOIN credit_settings cs ON cs.id = 1
+     LEFT JOIN LATERAL (
+       SELECT COALESCE(SUM(o.total - o.amount_paid), 0) AS overdue
+       FROM orders o
+       WHERE o.distributor_id = d.id AND o.payment_term = 'credit'
+         AND o.order_status <> 'cancelled' AND o.payment_status <> 'paid'
+         AND COALESCE(o.due_date, o.order_date::date + COALESCE(d.credit_days, cs.default_credit_days)) < CURRENT_DATE
+     ) od ON true
+     ORDER BY d.name`
+  );
   await sendExcel(res, 'distributors.xlsx', [
     { header: 'Distributor', key: 'name' },
     { header: 'Zone', key: 'zone' },
@@ -248,6 +283,9 @@ const exportDistributors = asyncHandler(async (req, res) => {
     { header: 'Contact', key: 'contact_name' },
     { header: 'Phone', key: 'contact_phone' },
     { header: 'Balance', key: 'balance' },
+    { header: 'Credit Limit', key: 'credit_limit' },
+    { header: 'Credit Days', key: 'credit_days' },
+    { header: 'Overdue', key: 'overdue_amount' },
     { header: 'Status', key: 'status' },
   ], result.rows);
 });
@@ -255,8 +293,13 @@ const exportDistributors = asyncHandler(async (req, res) => {
 const exportOrders = asyncHandler(async (req, res) => {
   const result = await req.db.query(
     `SELECT o.order_number, d.name AS distributor, o.order_date, o.total, o.payment_term,
+            to_char(CASE WHEN o.payment_term = 'credit'
+                         THEN COALESCE(o.due_date, o.order_date::date + COALESCE(d.credit_days, cs.default_credit_days))
+                    END, 'YYYY-MM-DD') AS due_date,
             o.payment_status, o.order_status
-     FROM orders o JOIN distributors d ON d.id = o.distributor_id
+     FROM orders o
+     JOIN distributors d ON d.id = o.distributor_id
+     LEFT JOIN credit_settings cs ON cs.id = 1
      ORDER BY o.order_date DESC`
   );
   await sendExcel(res, 'orders.xlsx', [
@@ -265,6 +308,7 @@ const exportOrders = asyncHandler(async (req, res) => {
     { header: 'Date', key: 'order_date' },
     { header: 'Total', key: 'total' },
     { header: 'Payment Term', key: 'payment_term' },
+    { header: 'Due Date', key: 'due_date' },
     { header: 'Payment Status', key: 'payment_status' },
     { header: 'Order Status', key: 'order_status' },
   ], result.rows);
