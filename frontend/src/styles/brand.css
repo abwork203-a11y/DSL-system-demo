@@ -569,3 +569,7 @@ td[data-label="Date"],
   font-size: 13.5px;
   line-height: 1.5;
 }
+
+
+/* Overdue amount on the dashboard card */
+.stat-value .is-overdue { color: #B91C1C; }

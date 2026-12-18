@@ -141,6 +141,9 @@ export default function DashboardPage() {
     )?.count || 0;
 
 
+  const overdueAmount = summary?.overdue?.amount ?? 0;
+  const overdueCount = summary?.overdue?.count ?? 0;
+
   const salesChange = formatChange(
     summary?.currentMonth?.totalSales,
     summary?.previousMonth?.totalSales
@@ -206,7 +209,7 @@ export default function DashboardPage() {
             </div>
             <div className="skeleton" style={{ width: 250, maxWidth: '100%', height: 42, borderRadius: 12 }} />
           </div>
-          <StatSkeleton count={3} className="dashboard-stat-grid" note />
+          <StatSkeleton count={4} className="dashboard-stat-grid" note />
         </>
 
       ) : (
@@ -261,6 +264,17 @@ export default function DashboardPage() {
                 {pendingCount}
               </div>
               <div className="stat-note">{currentCount} current</div>
+            </div>
+
+            <div className="stat-card">
+              <div className="stat-label">Overdue</div>
+              <div className="stat-value">
+                <span className="stat-currency">PKR</span>
+                <span className={overdueAmount > 0 ? 'is-overdue' : undefined}>{moneyAmount(overdueAmount)}</span>
+              </div>
+              <div className="stat-note">
+                {overdueCount === 0 ? 'Nothing past due' : `${overdueCount} credit order${overdueCount === 1 ? '' : 's'} past due`}
+              </div>
             </div>
 
           </div>
