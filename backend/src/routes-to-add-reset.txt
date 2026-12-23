@@ -1,0 +1,18 @@
+1. New file backend/src/routes/resetRoutes.js is in this zip. If the requireAuth import path differs,
+   copy it from zonesRoutes.js.
+
+2. app.js: next to the line that mounts the zones routes, add:
+
+     app.use('/api/admin/reset', require('./routes/resetRoutes'));
+
+3. Render: Environment > Add environment variable
+     ALLOW_DATA_RESET = true
+   Remove it (or set it to anything else) to switch the reset off again. Render restarts the service.
+
+4. Frontend App.jsx: add a route next to your other admin-only ones, for example:
+
+     import ResetPage from './pages/ResetPage';
+     ...
+     <Route path="/reset" element={<ProtectedRoute adminOnly><ResetPage /></ProtectedRoute>} />
+
+   Use the same wrapper your other admin routes use (inside the Layout route).
