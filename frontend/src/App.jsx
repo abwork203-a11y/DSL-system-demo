@@ -26,6 +26,8 @@ import PrivacyPage from './pages/PrivacyPage';
 import ContactPage from './pages/ContactPage';
 import CookiePage from './pages/CookiePage';
 import NotFoundPage from './pages/NotFoundPage';
+import ResetPage from './pages/ResetPage';
+
 
 // Providers need to sit *inside* the router for hooks like useNavigate/useBlocker
 // to work inside them, but App itself is rendered by RouterProvider — so we
@@ -74,6 +76,7 @@ const router = createBrowserRouter([
           { path: '/reports', element: <ProtectedRoute adminOnly><ReportsPage /></ProtectedRoute> },
           { path: '/users', element: <ProtectedRoute adminOnly><UsersPage /></ProtectedRoute> },
           { path: '/backup', element: <ProtectedRoute adminOnly><BackupPage /></ProtectedRoute> },
+          { path: '/reset', element: <ProtectedRoute adminOnly><ResetPage /></ProtectedRoute> },
           { path: '/account', element: <AccountSettingsPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
