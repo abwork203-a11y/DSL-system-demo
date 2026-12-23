@@ -14,6 +14,7 @@ import {
   Menu,
   Settings,
   ClipboardCheck,
+  RotateCcw,
 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
@@ -59,6 +60,7 @@ const NAV_GROUPS = [
     items: [
       { to: '/users', label: 'Sales reps', icon: Users, adminOnly: true },
       { to: '/backup', label: 'Backup', icon: CloudUpload, adminOnly: true },
+      { to: '/reset', label: 'Reset data', icon: RotateCcw, adminOnly: true },
     ],
   },
 ];

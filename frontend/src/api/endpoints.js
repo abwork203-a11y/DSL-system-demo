@@ -95,6 +95,12 @@ export const requestsApi = {
   decline: (id, reason) => client.post(`/requests/${id}/decline`, { reason }),
 };
 
+export const resetApi = {
+  // Admin only, and only works when ALLOW_DATA_RESET=true on the server.
+  status: () => client.get('/admin/reset'),
+  run: (data) => client.post('/admin/reset', data), // { mode: 'transactions' | 'full', confirm, password }
+};
+
 export const settingsApi = {
   // Default credit limit and credit days for all distributors. Only admins can update.
   getCredit: () => client.get('/settings/credit'),
